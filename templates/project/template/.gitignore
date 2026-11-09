@@ -1,0 +1,28 @@
+# secrets & local state
+.env
+.env.*
+!.env.example
+.deploy/
+.metrics/
+backups/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+staticfiles/
+media/
+
+# node
+node_modules/
+frontend/dist/
+
+# editors / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store

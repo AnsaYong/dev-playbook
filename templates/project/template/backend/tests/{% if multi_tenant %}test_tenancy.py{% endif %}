@@ -1,0 +1,54 @@
+"""Tenant isolation tests (stage 05, non-negotiable).
+
+These prove the RLS mechanism works at the database level. When you add a tenant-scoped
+model, add a test here that tenant A cannot read or write tenant B's rows — both through the
+API and through a raw ORM query.
+"""
+
+import pytest
+from django.db import connection
+
+from core.tenancy import set_tenant
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def rls_table():
+    """A throwaway tenant-scoped table with an RLS policy, mimicking a real model."""
+    with connection.cursor() as cur:
+        cur.execute(
+            """
+            CREATE TABLE rls_probe (id serial PRIMARY KEY, tenant_id bigint NOT NULL, v text);
+            INSERT INTO rls_probe (tenant_id, v) VALUES (1, 'a'), (2, 'b');
+            ALTER TABLE rls_probe ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE rls_probe FORCE ROW LEVEL SECURITY;
+            CREATE POLICY tenant_isolation ON rls_probe
+              USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint);
+            CREATE ROLE rls_tester NOLOGIN NOBYPASSRLS;
+            GRANT SELECT ON rls_probe TO rls_tester;
+            SET ROLE rls_tester;
+            """
+        )
+    yield
+    with connection.cursor() as cur:
+        cur.execute("RESET ROLE; DROP TABLE rls_probe; DROP ROLE rls_tester;")
+    set_tenant("")
+
+
+def _visible_values():
+    with connection.cursor() as cur:
+        cur.execute("SELECT v FROM rls_probe ORDER BY v")
+        return [row[0] for row in cur.fetchall()]
+
+
+def test_tenant_sees_only_own_rows(rls_table):
+    set_tenant("1")
+    assert _visible_values() == ["a"]
+    set_tenant("2")
+    assert _visible_values() == ["b"]
+
+
+def test_no_tenant_sees_nothing(rls_table):
+    set_tenant("")
+    assert _visible_values() == []

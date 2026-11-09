@@ -1,0 +1,48 @@
+# {{ project_name }}
+
+{{ description }}
+
+- **Owner:** {{ author_name }}
+- **Support status:** active
+- **Scaffolded from:** dev-playbook (`copier update` to pull playbook changes)
+
+## Quick start (local)
+
+```bash
+cp .env.example .env
+make dev          # Django on :8000, Vite on :5173, Postgres on :5432
+make test
+```
+
+## Production-like run
+
+```bash
+make up           # nginx on :${HTTP_PORT:-8080}
+make monitoring   # + Prometheus :9090, Grafana :3000
+```
+
+## Common commands
+
+| Command | What it does |
+|---|---|
+| `make dev` | local dev stack with hot reload |
+| `make up` / `make down` | production-like stack |
+| `make test` / `make lint` | backend tests / linters |
+| `make migrate` | apply migrations |
+| `make backup` | dump DB(s) to `./backups` |
+| `make restore-test` | restore latest dump into a throwaway container and verify |
+| `make deploy TAG=v1.2.3` | backup → pull → migrate → up → health check → auto-rollback |
+| `make rollback` | redeploy previous tag |
+
+## Docs
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Runbook](docs/RUNBOOK.md)
+- [Readiness checklist](docs/READINESS.md)
+- [Decisions](docs/adr/)
+
+## Data & end of life
+
+Data export format: PostgreSQL custom dump + CSV export per tenant. On shutdown, data is
+returned to the client and deleted from all hosts and backups within 30 days unless the
+contract says otherwise.

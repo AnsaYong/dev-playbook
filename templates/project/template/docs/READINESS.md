@@ -1,0 +1,46 @@
+# Project readiness checklist
+
+Copy into each project as `docs/READINESS.md`. A system is **not live** for an external
+client until every item in sections A–D is ticked or has a written, dated exception.
+
+Project: ________  Owner: ________  Target go-live: ________
+
+## A. Foundations
+- [ ] Brief, success metric, data classification, tenancy model agreed (stage 01)
+- [ ] Architecture + trust boundaries documented; deviations have ADRs (02)
+- [ ] `make up` works from clean clone; `.env.example` complete (03)
+- [ ] Branch protection on `main`; CI required (04, 06)
+
+## B. Quality
+- [ ] Tests run in CI on Postgres; tenant-isolation tests green (05)
+- [ ] E2E smoke for login + one core workflow (05)
+- [ ] Deploy script with auto-rollback; rollback tested once (06)
+- [ ] Dependabot enabled (06)
+
+## C. Security
+- [ ] `manage.py check --deploy` clean (08)
+- [ ] MFA for admins; all default passwords changed (08)
+- [ ] No secrets in git history (gitleaks full scan) (08)
+- [ ] Trivy: no unfixed CRITICAL (08)
+- [ ] Security headers and TLS verified (08)
+- [ ] Audit log on (08)
+
+## D. Resilience & operations
+- [ ] Host baseline done (07)
+- [ ] External uptime check alerting to phone (09)
+- [ ] Alert test performed (09)
+- [ ] Nightly backup + encrypted off-site copy (10)
+- [ ] Automated weekly restore test green (10)
+- [ ] DR drill done; measured RTO = ____ h (10)
+- [ ] Runbook complete: deploy, rollback, restore, restart, logs, contacts (11)
+- [ ] Support/SLA terms agreed with client (11)
+
+## E. Handover-ready (before contract end or leave)
+- [ ] ACCESS.md, RISKS.md, DEPENDENCIES.md current (12)
+- [ ] Successor/staging deploy from runbook succeeded (12)
+
+## Exceptions
+
+| Item | Reason | Accepted by | Date | Revisit |
+|---|---|---|---|---|
+| | | | | |

@@ -1,0 +1,22 @@
+# Fill in a real receiver before go-live, then run an alert test (stage 09 checklist).
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="page"]
+      receiver: default
+      repeat_interval: 1h
+
+receivers:
+  - name: default
+    # email_configs:
+    #   - to: you@example.com
+    #     from: alerts@example.com
+    #     smarthost: smtp.example.com:587
+    #     auth_username: alerts@example.com
+    #     auth_password_file: /etc/alertmanager/smtp_password
+    # telegram_configs:
+    #   - bot_token_file: /etc/alertmanager/telegram_token
+    #     chat_id: 123456789

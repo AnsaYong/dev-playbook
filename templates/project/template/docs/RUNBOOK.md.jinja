@@ -1,0 +1,64 @@
+# {{ project_name }} — Runbook
+
+Written so that someone who isn't me can operate and recover this system.
+
+## Facts
+
+| Item | Value |
+|---|---|
+| Production URL | https://{{ domain }} |
+| Host | `<hostname / IP>` — Ubuntu 24.04, `<vCPU/RAM/disk>` |
+| Install path | `/opt/{{ project_slug }}` |
+| Owner / on-call | {{ author_name }} — `<phone>` |
+| Client IT contact | `<name, phone, email>` |
+| Secrets | password manager vault `<name>` (never in git) |
+| Image registry | ghcr.io/{{ github_owner }}/{{ project_slug }}-* |
+| Uptime monitor | `<URL of Uptime Kuma / UptimeRobot check>` |
+| Grafana | http://127.0.0.1:3000 via SSH tunnel: `ssh -L 3000:127.0.0.1:3000 <host>` |
+
+## Everyday
+
+| Task | Command (from install path) |
+|---|---|
+| Status | `docker compose ps` |
+| Logs | `make logs` or `docker compose logs backend --since 1h` |
+| Restart one service | `docker compose restart backend` |
+| Deploy | `make deploy TAG=vX.Y.Z` |
+| Roll back | `make rollback` |
+| Manual backup | `make backup` |
+| Test restore | `make restore-test` |
+
+## Scheduled jobs (root or deploy-user crontab)
+
+```
+15 1 * * *  cd /opt/{{ project_slug }} && scripts/backup.sh       >> /var/log/{{ project_slug }}-backup.log 2>&1
+30 3 * * 0  cd /opt/{{ project_slug }} && scripts/restore-test.sh >> /var/log/{{ project_slug }}-restore-test.log 2>&1
+```
+
+## Symptoms → actions
+
+| Symptom | First checks | Likely fix |
+|---|---|---|
+| Site down (uptime alert) | `docker compose ps`; `curl -i localhost:${HTTP_PORT}/health/ready` | restart failed service; check disk `df -h` |
+| 503 from /health/ready | `checks` field in response | DB down → `docker compose logs db`; pending migrations → `make migrate` |
+| Disk full | `docker system df`; `du -sh backups` | prune old images `docker image prune -a --filter until=720h`; move backups |
+| Bad deploy | Grafana error rate; `.deploy/history.log` | `make rollback` |
+| Data corruption / accidental delete | identify time of damage | restore latest good dump to a **staging** DB first, then decide |
+
+## Disaster recovery (full host loss)
+
+Target RTO ≤ 4 h. Follow playbook stage 10:
+
+1. Provision VM to host baseline (playbook stage 07). Install Docker.
+2. `git clone` repo to `/opt/{{ project_slug }}`; restore `.env` from the password manager.
+3. Fetch latest backups from off-site: `restic restore latest --target /tmp/restore`.
+4. `echo vX.Y.Z > .deploy/current_tag && docker compose up -d db`
+5. `scripts/restore.sh /tmp/restore/.../app-<stamp>.dump`; restore media tarball into the media volume.
+6. `docker compose up -d`; verify `/health/ready`; log in and check a known record.
+7. Update DNS / notify client IT; record actual RTO in the incident log.
+
+## Last DR drill
+
+| Date | Performed by | Measured RTO | Notes |
+|---|---|---|---|
+| | | | |

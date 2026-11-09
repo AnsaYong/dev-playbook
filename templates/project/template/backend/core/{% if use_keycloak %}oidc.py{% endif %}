@@ -1,0 +1,47 @@
+"""DRF authentication with Keycloak-issued JWT access tokens (ADR-0003)."""
+
+import jwt
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from rest_framework import authentication, exceptions
+
+_jwks_client = None
+
+
+def _jwks():
+    global _jwks_client
+    if _jwks_client is None:
+        _jwks_client = jwt.PyJWKClient(
+            f"{settings.OIDC_ISSUER}/protocol/openid-connect/certs", cache_keys=True
+        )
+    return _jwks_client
+
+
+class KeycloakJWTAuthentication(authentication.BaseAuthentication):
+    keyword = "Bearer"
+
+    def authenticate(self, request):
+        header = authentication.get_authorization_header(request).decode()
+        if not header.startswith(f"{self.keyword} "):
+            return None
+        token = header.split(" ", 1)[1]
+        try:
+            key = _jwks().get_signing_key_from_jwt(token).key
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=settings.OIDC_AUDIENCE,
+                issuer=settings.OIDC_ISSUER,
+            )
+        except jwt.PyJWTError as exc:
+            raise exceptions.AuthenticationFailed("Invalid token") from exc
+
+        username = claims.get("preferred_username") or claims["sub"]
+        user, _ = get_user_model().objects.get_or_create(
+            username=username, defaults={"email": claims.get("email", "")}
+        )
+        return user, claims
+
+    def authenticate_header(self, request):
+        return self.keyword

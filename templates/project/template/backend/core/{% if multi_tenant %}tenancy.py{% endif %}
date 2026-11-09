@@ -1,0 +1,51 @@
+"""Tenant isolation via PostgreSQL row-level security (ADR-0002).
+
+The middleware sets the session variable ``app.tenant_id`` for each request. RLS policies on
+tenant-scoped tables compare against it, so a missing ``.filter(tenant=...)`` in a view
+cannot leak another tenant's rows.
+
+How the tenant is resolved is project-specific: adapt ``resolve_tenant_id``. By default it
+reads ``request.user.tenant_id`` (add that field to your user/profile model) and falls back
+to no tenant, which RLS treats as "see nothing".
+
+Example policy for a table, in a migration (RunSQL):
+
+    ALTER TABLE samples_sample ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE samples_sample FORCE ROW LEVEL SECURITY;
+    CREATE POLICY tenant_isolation ON samples_sample
+        USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint)
+        WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint);
+
+The app must connect as a role that is NOT a superuser and does NOT have BYPASSRLS.
+"""
+
+from django.db import connection
+
+
+def resolve_tenant_id(request) -> str:
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return ""
+    tenant_id = getattr(user, "tenant_id", None)
+    return "" if tenant_id is None else str(tenant_id)
+
+
+def set_tenant(tenant_id: str) -> None:
+    if connection.vendor != "postgresql":
+        return
+    with connection.cursor() as cursor:
+        # is_local=false: applies to the session; reset at the end of every request
+        cursor.execute("SELECT set_config('app.tenant_id', %s, false)", [tenant_id])
+
+
+class TenantRLSMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        set_tenant(resolve_tenant_id(request))
+        try:
+            return self.get_response(request)
+        finally:
+            # Persistent connections are reused; never leak a tenant to the next request.
+            set_tenant("")

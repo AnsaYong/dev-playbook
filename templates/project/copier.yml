@@ -1,0 +1,54 @@
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+_message_after_copy: |
+  Project "{{ project_name }}" created.
+  Next steps:
+    cd {{ _copier_conf.dst_path }}
+    git init && git add -A && git commit -m "chore: scaffold from dev-playbook"
+    cp .env.example .env   # then edit secrets
+    make dev               # local development
+  Then work through docs/READINESS.md before go-live.
+
+project_name:
+  type: str
+  help: Human-readable project name
+  placeholder: Sample Tracking System
+
+project_slug:
+  type: str
+  help: Short machine name (lowercase, hyphens)
+  default: "{{ project_name | lower | replace(' ', '-') | replace('_', '-') }}"
+  validator: >-
+    {% if not (project_slug | regex_search('^[a-z][a-z0-9-]+$')) %}
+    Use lowercase letters, digits and hyphens, starting with a letter.
+    {% endif %}
+
+description:
+  type: str
+  help: One-line description
+  default: ""
+
+author_name:
+  type: str
+  default: Ansa Nke
+
+github_owner:
+  type: str
+  help: GitHub user/org that owns the repo (used for GHCR image names)
+  default: my-github-org
+
+domain:
+  type: str
+  help: Production hostname
+  default: app.example.co.za
+
+multi_tenant:
+  type: bool
+  help: Multi-tenant with PostgreSQL row-level security?
+  default: true
+
+use_keycloak:
+  type: bool
+  help: Use Keycloak (OIDC) for authentication?
+  default: false

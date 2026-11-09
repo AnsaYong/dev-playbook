@@ -1,0 +1,53 @@
+# {{ project_name }} — Architecture
+
+## Context
+
+```mermaid
+flowchart LR
+  user[Client users] -->|HTTPS| app[{{ project_name }}]
+  admin[Operator] -->|SSH| app
+{%- if use_keycloak %}
+  app -->|OIDC| kc[Keycloak]
+{%- endif %}
+  app -->|encrypted backups| offsite[(Off-site backup)]
+  uptime[External uptime check] -->|/health/ready| app
+```
+
+## Containers
+
+```mermaid
+flowchart TB
+  subgraph host[Ubuntu VM — Docker Compose]
+    nginx[Nginx<br/>TLS, headers, SPA] --> backend[Django + DRF<br/>gunicorn]
+    backend --> db[(PostgreSQL 16{% if multi_tenant %}<br/>RLS per tenant{% endif %})]
+{%- if use_keycloak %}
+    nginx --> keycloak[Keycloak] --> kcdb[(Keycloak DB)]
+{%- endif %}
+    prom[Prometheus] --> backend
+    prom --> nodeexp[node-exporter]
+    prom --> pgexp[postgres-exporter] --> db
+    grafana[Grafana] --> prom
+  end
+```
+
+## Trust boundaries
+
+1. Internet ↔ Nginx: only 80/443 exposed; rate limits; security headers.
+2. Nginx ↔ backend: internal Docker network; `/metrics` blocked externally.
+3. Backend ↔ DB: app role without superuser/BYPASSRLS{% if multi_tenant %}; RLS enforces tenant isolation{% endif %}.
+
+## State inventory (everything here must be backed up)
+
+| State | Where | Backup |
+|---|---|---|
+| App DB | `pgdata` volume | nightly `pg_dump` + restic |
+| Uploads | `media` volume | nightly tarball + restic |
+{%- if use_keycloak %}
+| Keycloak DB | `kcdata` volume | nightly `pg_dump` + restic |
+{%- endif %}
+| Config & secrets | `.env` on host | password manager |
+| Metrics | `promdata` | not backed up (rebuildable) |
+
+## Decisions
+
+See `docs/adr/`. Defaults inherited from the engineering playbook (ADR-0001…0005 there).
