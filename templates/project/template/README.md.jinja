@@ -10,7 +10,7 @@
 
 ```bash
 cp .env.example .env
-make dev          # Django on :8000, Vite on :5173, Postgres on :5432
+make dev          # {% if use_fastapi %}FastAPI{% else %}Django{% endif %} on :8000, Vite on :5173, Postgres on :5432
 make test
 ```
 
@@ -33,6 +33,16 @@ make monitoring   # + Prometheus :9090, Grafana :3000
 | `make restore-test` | restore latest dump into a throwaway container and verify |
 | `make deploy TAG=v1.2.3` | backup → pull → migrate → up → health check → auto-rollback |
 | `make rollback` | redeploy previous tag |
+
+Create a migration after changing models (writes into `backend/`):
+
+```bash
+{%- if use_fastapi %}
+docker compose -f compose.yml -f compose.dev.yml run --rm backend alembic revision --autogenerate -m "describe change"
+{%- else %}
+docker compose -f compose.yml -f compose.dev.yml run --rm backend python manage.py makemigrations
+{%- endif %}
+```
 
 ## Docs
 

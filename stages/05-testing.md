@@ -6,8 +6,8 @@
 
 | Layer | Tool | What it covers | Runs |
 |---|---|---|---|
-| Unit | pytest + pytest-django | business logic, calculations, parsers (e.g. TIMA/MLA exports) | every commit |
-| API/integration | pytest + DRF APIClient, real Postgres in CI | endpoints, permissions, **tenant isolation**, migrations | every commit |
+| Unit | pytest (+ pytest-django for Django) | business logic, calculations, parsers (e.g. TIMA/MLA exports) | every commit |
+| API/integration | pytest + DRF APIClient (Django) or FastAPI TestClient, real Postgres in CI | endpoints, permissions, **tenant isolation**, migrations | every commit |
 | Frontend | Vitest + Testing Library | components with logic | every commit |
 | End-to-end | Playwright | 3–5 critical journeys (login, upload, view report) | before release |
 | Restore test | `scripts/restore-test.sh` | backups actually restore | weekly, automated |
@@ -18,7 +18,7 @@
 1. **Tenant isolation:** for every tenant-scoped endpoint, a test that user of tenant A gets
    404/403 on tenant B's objects. Plus a DB-level test that RLS blocks a raw query.
 2. **Permissions:** anonymous → 401; wrong role → 403.
-3. **Migrations:** CI runs `makemigrations --check` and applies all migrations to an empty DB.
+3. **Migrations:** CI runs `makemigrations --check` (Django) or `alembic check` (FastAPI) and applies all migrations to an empty DB.
 4. **Health endpoints** return 200 when healthy and non-200 when the DB is down.
 
 ## Coverage

@@ -10,8 +10,13 @@ groups:
 
       - alert: HighErrorRate
         expr: |
+{%- if use_fastapi %}
+          sum(rate(http_requests_total{status="5xx"}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+{%- else %}
           sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
             / clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 1e-9) > 0.05
+{%- endif %}
         for: 5m
         labels: { severity: page }
         annotations: { summary: "More than 5% of responses are 5xx" }
@@ -28,13 +33,13 @@ groups:
         expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.15
         for: 10m
         labels: { severity: warn }
-        annotations: { summary: "Less than 15% disk free on {{ $labels.mountpoint }}" }
+        annotations: { summary: "Less than 15% disk free on {% raw %}{{ $labels.mountpoint }}{% endraw %}" }
 
       - alert: DiskCritical
         expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.05
         for: 5m
         labels: { severity: page }
-        annotations: { summary: "Less than 5% disk free on {{ $labels.mountpoint }}" }
+        annotations: { summary: "Less than 5% disk free on {% raw %}{{ $labels.mountpoint }}{% endraw %}" }
 
       - alert: HighMemory
         expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9

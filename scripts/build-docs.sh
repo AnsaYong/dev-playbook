@@ -36,6 +36,7 @@ VERSION="$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo "untracke
 
 SOURCES=(
   "$ROOT/README.md"
+  "$ROOT/GLOSSARY.md"
   "$ROOT"/stages/*.md
   "$ROOT"/adr/0[0-9][0-9][1-9]-*.md
   "$ROOT/registers/tool-inventory.md"

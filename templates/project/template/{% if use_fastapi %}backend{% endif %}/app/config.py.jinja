@@ -1,0 +1,54 @@
+"""Settings for {{ project_name }}. All configuration comes from environment variables."""
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+
+class Settings(BaseSettings):
+    # Variables specific to this app use the APP_ prefix; shared ones keep their usual names.
+    model_config = SettingsConfigDict(env_prefix="APP_", extra="ignore", populate_by_name=True)
+
+    debug: bool = False
+    allowed_hosts: str = "localhost,127.0.0.1,backend"
+    secure_ssl: bool = False  # true when TLS terminates at nginx
+
+    postgres_db: str = Field("app", validation_alias="POSTGRES_DB")
+    postgres_user: str = Field("app", validation_alias="POSTGRES_USER")
+    postgres_password: str = Field("", validation_alias="POSTGRES_PASSWORD")
+    postgres_host: str = Field("localhost", validation_alias="POSTGRES_HOST")
+    postgres_port: int = Field(5432, validation_alias="POSTGRES_PORT")
+
+    log_level: str = Field("INFO", validation_alias="LOG_LEVEL")
+    sentry_dsn: str = Field("", validation_alias="SENTRY_DSN")
+    release: str = Field("unknown", validation_alias="APP_TAG")
+{%- if use_keycloak %}
+
+    oidc_issuer: str = Field("", validation_alias="OIDC_ISSUER")
+    oidc_audience: str = Field("", validation_alias="OIDC_AUDIENCE")
+{%- endif %}
+
+    @property
+    def allowed_hosts_list(self) -> list[str]:
+        return [host.strip() for host in self.allowed_hosts.split(",") if host.strip()]
+
+    @property
+    def database_url(self) -> URL:
+        return URL.create(
+            "postgresql+psycopg",
+            username=self.postgres_user,
+            password=self.postgres_password,
+            host=self.postgres_host,
+            port=self.postgres_port,
+            database=self.postgres_db,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

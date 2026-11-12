@@ -1,0 +1,73 @@
+"""Tenant isolation tests (stage 05, non-negotiable).
+
+These prove the RLS mechanism works at the database level. When you add a tenant-scoped
+model, add a test here that tenant A cannot read or write tenant B's rows, both through the
+API and through a raw query.
+"""
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.db import engine
+from app.tenancy import set_tenant
+
+
+@pytest.fixture
+def rls_table():
+    """A throwaway tenant-scoped table with an RLS policy, mimicking a real model."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE rls_probe (id serial PRIMARY KEY, tenant_id bigint NOT NULL, v text);
+                INSERT INTO rls_probe (tenant_id, v) VALUES (1, 'a'), (2, 'b');
+                ALTER TABLE rls_probe ENABLE ROW LEVEL SECURITY;
+                ALTER TABLE rls_probe FORCE ROW LEVEL SECURITY;
+                CREATE POLICY tenant_isolation ON rls_probe
+                  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint);
+                CREATE ROLE rls_tester NOLOGIN NOBYPASSRLS;
+                GRANT SELECT ON rls_probe TO rls_tester;
+                """
+            )
+        )
+    yield
+    with engine.begin() as conn:
+        conn.execute(text("DROP TABLE rls_probe; DROP ROLE rls_tester;"))
+
+
+def _become_restricted(session: Session) -> None:
+    # Superusers bypass RLS; switch to a plain role for the rest of this transaction.
+    session.execute(text("SET LOCAL ROLE rls_tester"))
+
+
+def _visible_values(tenant_id: str) -> list[str]:
+    with Session(engine) as session:
+        set_tenant(session, tenant_id)
+        _become_restricted(session)
+        return [row[0] for row in session.execute(text("SELECT v FROM rls_probe ORDER BY v"))]
+
+
+def test_tenant_sees_only_own_rows(rls_table):
+    assert _visible_values("1") == ["a"]
+    assert _visible_values("2") == ["b"]
+
+
+def test_no_tenant_sees_nothing(rls_table):
+    assert _visible_values("") == []
+
+
+def test_tenant_survives_a_commit(rls_table):
+    """A route that commits and keeps working must stay scoped to the same tenant."""
+    with Session(engine) as session:
+        set_tenant(session, "1")
+        session.execute(text("SELECT 1"))
+        session.commit()
+        _become_restricted(session)
+        rows = [row[0] for row in session.execute(text("SELECT v FROM rls_probe"))]
+    assert rows == ["a"]
+
+
+def test_tenant_does_not_leak_to_next_session(rls_table):
+    _visible_values("1")
+    assert _visible_values("") == []

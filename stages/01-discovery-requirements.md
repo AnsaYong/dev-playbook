@@ -1,22 +1,24 @@
 # 01 — Discovery & requirements
 
-**Goal:** know what problem is worth solving, for whom, and what "working" means, before
-writing code.
+**Goal:** (1) know what problem is worth solving, for whom, and what "working" means, before
+writing code; (2) What the system must support (architectural characteristics) and what the
+logical components of the system are (behavior).
 
 ## Default
 
 - One-page **project brief** (`docs/BRIEF.md` in the project): problem, users, success
   metric, constraints, out-of-scope, who signs off.
 - **User stories with acceptance criteria**, kept as GitHub Issues, not a document.
-- **Non-functional requirements stated explicitly**: data sensitivity, tenancy, RPO/RTO,
-  expected users/data volume, hosting constraints (client on-prem? POPIA?), integrations.
+- **Non-functional requirements (NFRs) stated explicitly**: data sensitivity, tenancy,
+  Recovery Point/Time Objectives (RPO/RTO), expected users/data volume, hosting constraints
+  (client on-prem? Protection of Personal Information Act, POPIA?), integrations.
 - For paid work: a written **scope + change process** before starting.
 
 ## Why
 
 Solo work fails mostly from building the wrong thing or scope creep, not from bad code.
-NFRs drive architecture; discovering "must run on the client's VM with no internet" in
-week six is expensive.
+NFRs drive architecture; discovering "must run on the client's
+VM with no internet" in week six is expensive.
 
 ## Deviate when
 

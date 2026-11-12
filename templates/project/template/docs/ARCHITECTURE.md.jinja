@@ -18,7 +18,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   subgraph host[Ubuntu VM — Docker Compose]
-    nginx[Nginx<br/>TLS, headers, SPA] --> backend[Django + DRF<br/>gunicorn]
+    nginx[Nginx<br/>TLS, headers, SPA] --> backend[{% if use_fastapi %}FastAPI + SQLAlchemy<br/>uvicorn{% else %}Django + DRF<br/>gunicorn{% endif %}]
     backend --> db[(PostgreSQL 16{% if multi_tenant %}<br/>RLS per tenant{% endif %})]
 {%- if use_keycloak %}
     nginx --> keycloak[Keycloak] --> kcdb[(Keycloak DB)]

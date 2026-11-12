@@ -9,6 +9,9 @@ Delete rows for tools no longer used; history lives in git.
 | 02 | Mermaid | diagrams in Markdown | – | MIT | – | 2026-11-08 |
 | 02 | Python | backend language | 3.12.x | PSF | 0001 | 2026-11-08 |
 | 02 | Django + DRF | backend framework | 5.x / 3.15+ | BSD | 0001 | 2026-11-08 |
+| 02 | FastAPI | backend framework, alternative to Django (stage 02 criteria) | 0.x; read release notes on upgrade | MIT | 0006 | 2026-11-12 |
+| 02 | SQLAlchemy + Alembic | ORM and migrations for FastAPI projects | 2.1.x / 1.x | MIT | 0006 | 2026-11-12 |
+| 07 | Uvicorn | ASGI server for FastAPI projects | 0.x | BSD-3-Clause | 0006 | 2026-11-12 |
 | 02 | React + Vite | frontend | 18.x / 5.x | MIT | 0001 | 2026-11-08 |
 | 02 | PostgreSQL | database | 16.x | PostgreSQL | 0002 | 2026-11-08 |
 | 02 | Keycloak | identity / OIDC | latest minor of current major | Apache-2.0 | 0003 | 2026-11-08 |

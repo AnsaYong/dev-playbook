@@ -6,7 +6,7 @@
 
 ```
 Internet ─► Nginx (TLS, headers, rate limit) ─┬─► frontend static files
-                                               ├─► backend (gunicorn, Django) ─► PostgreSQL 16
+                                               ├─► backend (gunicorn + Django, or uvicorn + FastAPI) ─► PostgreSQL 16
                                                └─► Keycloak (optional)        ─► Postgres (keycloak db)
 Monitoring profile: Prometheus, Grafana, node-exporter, postgres-exporter, Alertmanager
 Backups: cron → scripts/backup.sh → local volume + off-site copy
@@ -14,7 +14,7 @@ Backups: cron → scripts/backup.sh → local volume + off-site copy
 
 ## Host baseline (Ubuntu 24.04 LTS VM)
 
-- [ ] Sized: 4 vCPU / 8 GB RAM / 100 GB disk minimum for a Django+Postgres+Keycloak+monitoring stack
+- [ ] Sized: 4 vCPU / 8 GB RAM / 100 GB disk minimum for a backend+Postgres+Keycloak+monitoring stack
 - [ ] Separate disk/volume for Docker data and backups where possible
 - [ ] Unattended security upgrades enabled (`unattended-upgrades`)
 - [ ] SSH: key-only, no root login, fail2ban

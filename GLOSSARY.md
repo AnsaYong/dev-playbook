@@ -1,0 +1,140 @@
+# Glossary
+
+Every abbreviation and acronym used in this playbook, its template and registers,
+grouped by topic. "Where" points to the main place it is used.
+
+When you add a new abbreviation anywhere in the playbook, add it here in the same commit,
+and spell it out at its first use in the file, e.g. "Recovery Time Objective (RTO)".
+
+## Planning, process & documentation
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| ADR | Architecture Decision Record | Short dated note recording one decision, its alternatives and consequences. Never edited after acceptance, only superseded | `adr/`, all stages |
+| NFR | Non-Functional Requirement | *How well* and *under what constraints* a system must work (hosting, security, availability, volume), as opposed to *what* it does | 01, 02 |
+| SLA | Service Level Agreement | Contracted promise to a client: uptime, response times to incidents | 11, readiness |
+| LOI | Letter of Intent | Written, non-binding commitment from a prospective client; evidence of demand | 01 |
+| PR | Pull Request | Proposed merge of a branch on GitHub, where CI runs and changes are reviewed | 04, 06 |
+| E2E | End-to-End (test) | Test that drives the real UI through a full user journey (login → upload → report) | 05 |
+| POPIA | Protection of Personal Information Act (South Africa) | Law governing personal data: classification, retention, security, breach notification | 01, 08 |
+| TAT | Turnaround Time | Elapsed time for a sample/job from receipt to reported result | 01 (example) |
+| SemVer | Semantic Versioning | `vMAJOR.MINOR.PATCH`: major = breaking change, minor = new feature, patch = fix | 04, 06 |
+| LTS | Long-Term Support | Release maintained with security fixes for years (Ubuntu 24.04 LTS, Django LTS) | 07, 12 |
+| IT | Information Technology | The client's internal IT department | 10, runbook |
+| ML | Machine Learning | Model-training or heavy numeric workloads, run as a separate worker service rather than inside the web app | 02 |
+
+## Resilience & operations
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| RPO | Recovery Point Objective | Maximum acceptable data loss, measured in time. Daily backups → RPO ≤ 24 h | 00, 10 |
+| RTO | Recovery Time Objective | Maximum acceptable time to restore service after a failure. Default ≤ 4 h | 00, 10, runbook |
+| DR | Disaster Recovery | Rebuilding the service after losing the host, data centre or data | 10 |
+| HA | High Availability | Redundant setup that keeps running when one node fails. Deliberately *not* the default (ADR-0004) | ADR-0004 |
+| 3-2-1 | (backup rule) | 3 copies of data, on 2 different media, 1 of them off-site | 10 |
+| 12-factor | The Twelve-Factor App | Methodology for web apps; here mainly: config comes from environment variables | 03 |
+| p95 | 95th percentile | 95 % of requests are faster than this value; better than average for latency | 09 |
+| 5xx | HTTP 500–599 status codes | Server-side errors; used in the error-rate alert | 09, alerts |
+
+## Software & architecture
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| API | Application Programming Interface | Here: the backend's HTTP/JSON interface under `/api/v1/` | 02, 04 |
+| REST | Representational State Transfer | Style of HTTP API built around resources and standard verbs (GET, POST…) | 02 |
+| DRF | Django REST Framework | Django library used to build the API | 02, ADR-0001 |
+| ORM | Object-Relational Mapper | Layer that maps Python classes to database tables (Django ORM, or SQLAlchemy in FastAPI projects) | 02, ADR-0002 |
+| ASGI | Asynchronous Server Gateway Interface | Standard for async Python web servers; FastAPI runs on it, served by uvicorn | 02, 07, ADR-0006 |
+| SPA | Single-Page Application | Frontend (React) loaded once in the browser, talking to the API | 02, ADR-0001 |
+| UI | User Interface | — | ADR-0001 |
+| CRUD | Create, Read, Update, Delete | Basic data-entry operations | ADR-0001 |
+| HTMX | (library name, from "HTML extensions") | Library for interactive pages with server-rendered HTML; considered alternative to React | ADR-0001 |
+| JS | JavaScript | — | 04 |
+| JSON | JavaScript Object Notation | Text data format used by the API and logs | 09, settings |
+| DB | Database | — | everywhere |
+| DDL | Data Definition Language | SQL that changes structure (`CREATE TABLE`, `ALTER`); run by the migrator role | 08 |
+| ERD | Entity-Relationship Diagram | Diagram of tables and their relationships | 02 |
+| RLS | Row-Level Security | PostgreSQL feature that filters rows per session; enforces tenant isolation | 02, 05, 08, ADR-0002 |
+| BYPASSRLS | (PostgreSQL role attribute) | Lets a role ignore RLS. The app role must **not** have it | `tenancy.py` |
+| DSN | Data Source Name | Connection string, e.g. for Sentry or Postgres | 09, compose |
+| CSV | Comma-Separated Values | Plain tabular export format | template README |
+| ID | Identifier | — | — |
+
+## Security & identity
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| TLS | Transport Layer Security | Encryption behind HTTPS; certificates terminate at Nginx | 07, 08 |
+| HTTP / HTTPS | Hypertext Transfer Protocol (Secure) | HTTPS = HTTP over TLS | 07, 08 |
+| HSTS | HTTP Strict Transport Security | Header telling browsers to use HTTPS only for this site | 08, nginx |
+| CSP | Content Security Policy | Header restricting where scripts/styles may load from; mitigates cross-site scripting (XSS) | 08, nginx |
+| CSRF | Cross-Site Request Forgery | Attack that tricks a logged-in browser into sending requests; Django blocks it | 08 |
+| CA | Certificate Authority | Issues TLS certificates (Let's Encrypt, or the client's internal CA) | 07 |
+| MFA | Multi-Factor Authentication | Login needing a second factor (authenticator app); mandatory for admins | 08, ADR-0003 |
+| SSO | Single Sign-On | Users log in once with their company identity and access many apps | 01, ADR-0003 |
+| OIDC | OpenID Connect | Login standard on top of OAuth 2.0; Keycloak speaks it | 02, ADR-0003 |
+| IdP | Identity Provider | The system that authenticates users (Keycloak, Entra ID, Google) | ADR-0003 |
+| JWT | JSON Web Token | Signed token carrying user claims; the API validates it | ADR-0003, `oidc.py`, `security.py` |
+| JWKS | JSON Web Key Set | Public keys published by Keycloak to verify JWT signatures | `oidc.py`, `security.py` |
+| RS256 | RSA signature with SHA-256 | The JWT signing algorithm accepted | `oidc.py`, `security.py` |
+| PKCE | Proof Key for Code Exchange | OAuth extension that makes browser/SPA logins safe without a client secret | ADR-0001, ADR-0003 |
+| PAT | Personal Access Token | GitHub token used instead of a password for HTTPS git | git cheat sheet |
+| SSH | Secure Shell | Encrypted remote login; also an alternative to PATs for git | 07, runbook |
+| CVE | Common Vulnerabilities and Exposures | Public ID for a known security flaw (e.g. CVE-2024-1234) | 06, 08 |
+| OWASP | Open Worldwide Application Security Project | Security community; publishes ZAP and the Top 10 web risks | 08 |
+| ZAP | Zed Attack Proxy | OWASP's free web-app security scanner; baseline scan before go-live | 08 |
+| SHA | Secure Hash Algorithm | Here usually the **git commit SHA**: the commit's unique hash, used to tag images | 04, 06 |
+
+## Infrastructure & hosting
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| VM | Virtual Machine | The Ubuntu server everything runs on (often client-owned, on VMware) | 02, 07, ADR-0004 |
+| VPS | Virtual Private Server | Small rented cloud VM, e.g. for the external uptime checker | ADR-0005 |
+| vCPU | Virtual CPU | CPU cores allocated to a VM | 07 |
+| RAM | Random-Access Memory | — | 07 |
+| GB | Gigabyte | — | 07 |
+| OS | Operating System | — | 07, 11 |
+| IP | Internet Protocol (address) | Network address of the host | 07, 10 |
+| URL | Uniform Resource Locator | A web address, e.g. `https://app.example.co.za/health/ready` | 07, runbook |
+| DNS | Domain Name System | Maps hostnames to IP addresses; updated after a DR move | 10 |
+| NAS | Network-Attached Storage | File server on the client network; possible backup target | 10 |
+| S3 | Simple Storage Service (Amazon) | Object storage; "S3-compatible" = any storage speaking that API | 10 |
+| B2 | Backblaze B2 | Low-cost S3-compatible storage for off-site backups | 10 |
+| SaaS | Software as a Service | Hosted software paid by subscription (Sentry, UptimeRobot) | 02, 09 |
+| PaaS | Platform as a Service | Hosted app platform (Render, Fly, Railway) | ADR-0004 |
+| k8s | Kubernetes ("k" + 8 letters + "s") | Container orchestrator for multi-node clusters; not the default | 07, ADR-0004 |
+| k3s | (lightweight Kubernetes) | Small Kubernetes distribution | ADR-0004 |
+| WSL | Windows Subsystem for Linux | Run Linux tools on Windows | git cheat sheet |
+
+## Build, CI/CD & tooling
+
+| Term | Stands for | Meaning here | Where |
+|---|---|---|---|
+| CI | Continuous Integration | Every push is automatically linted, tested and scanned (GitHub Actions) | 04, 06 |
+| CD | Continuous Delivery / Deployment | Automated path from a merged commit to a release; here, tag → images → `make deploy` | 06 |
+| GHCR | GitHub Container Registry | Where Docker images are pushed (`ghcr.io/...`) | 06, release workflow |
+| ELK | Elasticsearch, Logstash, Kibana | Heavy log-search stack; rejected in favour of Loki-if-needed | ADR-0005 |
+| PDF | Portable Document Format | — | `build-docs.sh` |
+| UTF-8 | Unicode Transformation Format, 8-bit | Standard text encoding | `.editorconfig` |
+| DC / DCDEV | (Makefile variables) | Shorthand for `docker compose -f compose.yml` and the same plus `compose.dev.yml` | template Makefile |
+| LR / TB | Left-to-Right / Top-to-Bottom | Mermaid diagram directions | `ARCHITECTURE.md` |
+| YYYY-MM-DD, HH:MM | (date/time formats) | ISO 8601 date and 24-hour time placeholders | ADR template, incident log |
+
+## Software licences (tool inventory)
+
+| Term | Stands for | Practical meaning |
+|---|---|---|
+| MIT | Massachusetts Institute of Technology licence | Permissive: use freely, keep the notice |
+| BSD | Berkeley Software Distribution licence | Permissive, like MIT |
+| Apache-2.0 | Apache License 2.0 | Permissive, with an explicit patent grant |
+| PSF | Python Software Foundation licence | Permissive (Python itself) |
+| GPL | GNU General Public License | Copyleft: if you *distribute* modified versions, you must share the source |
+| AGPL | GNU Affero GPL | Like GPL, but also triggered by offering modified software **over a network**. Fine to *run* Grafana unmodified; take care before modifying and hosting it for clients |
+
+## Domain terms (mineralogy examples)
+
+| Term | Stands for | Meaning |
+|---|---|---|
+| TIMA | TESCAN Integrated Mineral Analyzer | Automated mineralogy SEM system; its exports are an example parser input |
+| MLA | Mineral Liberation Analyser | Automated mineralogy system (FEI/Thermo Fisher) |

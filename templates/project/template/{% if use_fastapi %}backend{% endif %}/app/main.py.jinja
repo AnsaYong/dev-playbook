@@ -1,0 +1,56 @@
+"""{{ project_name }} API entrypoint."""
+
+import sentry_sdk
+from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+{% if multi_tenant -%}
+# Importing app.tenancy registers the row-level-security hook, so it must always be imported.
+from app import api, health, tenancy  # noqa: F401
+{% else -%}
+from app import api, health
+{% endif -%}
+from app.config import settings
+from app.logging_config import configure_logging
+
+configure_logging()
+
+if settings.sentry_dsn:
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        release=settings.release,
+        traces_sample_rate=0.05,
+        send_default_pii=False,
+    )
+
+app = FastAPI(
+    title="{{ project_name }} API",
+    version="1.0.0",
+    debug=settings.debug,
+    # Under /api/ so the nginx rule that forwards /api/ also serves the docs.
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url=None,
+)
+
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts_list)
+
+
+async def _security_headers(request, call_next):  # noqa: ANN001, ANN201
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    if settings.secure_ssl:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
+
+
+app.add_middleware(BaseHTTPMiddleware, dispatch=_security_headers)
+
+# /metrics: blocked externally by nginx, scraped by Prometheus on the internal network.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
+
+app.include_router(health.router)
+app.include_router(api.router, prefix="/api/v1")

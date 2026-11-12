@@ -1,26 +1,18 @@
 # Engineering Playbook
 
-A single, opinionated guide to building, shipping and running a web application, plus a
-project template that puts that guide into practice from the first commit.
+A single, opinionated guide to building, shipping and running a web application, plus a project template that puts that guide into practice from the first commit.
 
-It covers the whole life of a project: requirements, architecture, development, testing,
-CI/CD, deployment, security, monitoring, backups, incident handling and handover.
+It covers the whole life of a project: requirements, architecture, development, testing, CI/CD, deployment, security, monitoring, backups, incident handling and handover.
 
-The default stack is Django/DRF, React/Vite, PostgreSQL 16 (with row-level security for
-multi-tenancy), optional Keycloak, Nginx and Docker Compose on an Ubuntu VM, with
-Prometheus and Grafana for monitoring. Every default has a reason and a "deviate when"
-rule, so you can adopt it as is or knowingly change it.
+The default stack is Django/DRF (or FastAPI for API-only and async-heavy services), React/Vite, PostgreSQL 16 (with row-level security for multi-tenancy), optional Keycloak, Nginx and Docker Compose on an Ubuntu VM, with Prometheus and Grafana for monitoring. Every default has a reason and a "deviate when" rule, so you can adopt it as is or knowingly change it.
 
-This repo is **the single source of truth**. Word/PDF versions are generated from it
-(`scripts/build-docs.sh`) and never edited by hand.
+This repo is **the single source of truth**. Word/PDF versions are generated from it (`scripts/build-docs.sh`) and never edited by hand.
 
 ## Who this is for
 
 - **Someone starting a new project:** follow [Building a project from start to finish](#building-a-project-from-start-to-finish).
-- **Someone joining or taking over a project built with it:** read `stages/00-principles.md`,
-  then the project's own `docs/RUNBOOK.md`.
-- **Someone adapting it:** fork the repo and change the stage files, ADRs and template.
-  See [Keeping the playbook current](#keeping-the-playbook-current).
+- **Someone joining or taking over a project built with it:** read `stages/00-principles.md`, then the project's own `docs/RUNBOOK.md`, which is created inside that project's repo.
+- **Someone adapting it:** fork the repo and change the stage files, ADRs and template. See [Keeping the playbook current](#keeping-the-playbook-current).
 
 ## How the repo is organised
 
@@ -31,10 +23,10 @@ The repo has two halves: **guidance** you read, and a **template** you generate 
 | [`stages/`](stages/) | 13 guidance files, one per lifecycle stage (00 to 12): default choice, why, when to deviate, checklist | You are at that point in a project |
 | [`templates/project/`](templates/project/) | A [Copier](https://copier.readthedocs.io) template that generates a ready-to-run project | Once, at project start |
 | [`adr/`](adr/) | Architecture Decision Records: why each default was chosen | You want the reasoning, or want to change a default |
-| [`registers/`](registers/) | Tool inventory, go-live checklist, incident log, retro template | Go-live, after incidents, at project end |
+| [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, retro template | Go-live, after incidents, at project end |
 | [`scripts/`](scripts/) | `build-docs.sh`, which builds the Word/PDF edition | You need an offline copy |
 
-Each folder has its own README with more detail.
+Each folder has its own README with more detail. Unfamiliar abbreviation? See the [Glossary](GLOSSARY.md).
 
 ## Where things happen
 
@@ -67,29 +59,25 @@ pipx install copier
 Read these first, in the playbook repo:
 
 1. [`stages/00-principles.md`](stages/00-principles.md): the rules that win every conflict.
-2. [`stages/01-discovery-requirements.md`](stages/01-discovery-requirements.md): agree the
-   problem, success metric, data sensitivity, tenancy model and hosting constraints.
-3. [`stages/02-architecture-design.md`](stages/02-architecture-design.md): confirm the
-   default architecture fits. If not, write an ADR for each deviation (see [`adr/`](adr/)).
+2. [`stages/01-discovery-requirements.md`](stages/01-discovery-requirements.md): agree the problem, success metric, data sensitivity, tenancy model and hosting constraints.
+3. [`stages/02-architecture-design.md`](stages/02-architecture-design.md): confirm the default architecture fits. If not, write an ADR for each deviation (see [`adr/`](adr/)).
 
-Two answers from this step feed straight into the next one:
+Three answers from this step feed straight into the next one:
 
+- Which **backend framework**: Django (the default) or FastAPI? The criteria are in
+  [`stages/02-architecture-design.md`](stages/02-architecture-design.md#choosing-the-backend-framework).
 - Is the system **multi-tenant** (several clients' data in one database)?
 - Do you need **Keycloak** (login for external users)?
 
 ### 3. Generate the project (stage 03)
 
-Run from anywhere. Point Copier at the template in your playbook clone and give it a new
-folder **outside** the playbook repo:
+Run from anywhere. Point Copier at the template in your playbook clone and give it a new folder **outside** the playbook repo:
 
 ```bash
 copier copy --trust ~/dev-playbook/templates/project ~/code/my-new-project
 ```
 
-Copier asks for the project name, slug, description, author, GitHub owner, production
-domain, and the two yes/no questions above. It then creates a complete project: Django
-backend, React frontend, Compose files, Nginx, monitoring, backup and deploy scripts,
-CI workflows, and starter docs.
+Copier asks for the project name, slug, description, author, GitHub owner, production domain, the backend framework, and the two yes/no questions above. It then creates a complete project: Django or FastAPI backend, React frontend, Compose files, Nginx, monitoring, backup and deploy scripts, CI workflows, and starter docs.
 
 ### 4. First run (project repo, stage 03)
 
@@ -125,9 +113,7 @@ Work in the project repo:
 
 ### 7. Prepare the server (stage 07)
 
-On the **server**, bring the VM up to the host baseline in
-[`stages/07-deployment-infrastructure.md`](stages/07-deployment-infrastructure.md): sizing,
-SSH hardening, firewall, automatic security updates, Docker. Then:
+On the **server**, bring the VM up to the host baseline in [`stages/07-deployment-infrastructure.md`](stages/07-deployment-infrastructure.md): sizing, SSH hardening, firewall, automatic security updates, Docker. Then:
 
 - Clone the project repo to `/opt/<project-slug>`.
 - Create `.env` there with real production secrets, `chmod 600`. Never commit it.
@@ -152,44 +138,30 @@ Deploys are pull-based and identical every time.
    make deploy TAG=v1.0.0
    ```
 
-   This backs up, pulls the images, runs migrations, starts the new version and checks
-   health. If the health check fails it rolls back by itself. `make rollback` returns to the
-   previous version by hand.
+   This backs up, pulls the images, runs migrations, starts the new version and checks health. If the health check fails it rolls back by itself. `make rollback` returns to the previous version by hand.
 
 ### 9. Monitoring, security and backups (stages 08, 09, 10)
 
 Before real users arrive:
 
-- Start the monitoring stack on the server with `make monitoring`, and set up an
-  **external** uptime check that alerts your phone ([`stages/09-observability.md`](stages/09-observability.md)).
+- Start the monitoring stack on the server with `make monitoring`, and set up an **external** uptime check that alerts your phone ([`stages/09-observability.md`](stages/09-observability.md)).
 - Complete the security checklist in [`stages/08-security.md`](stages/08-security.md).
-- Confirm encrypted off-site backups work and that `make restore-test` passes
-  ([`stages/10-backup-dr.md`](stages/10-backup-dr.md)). Do one disaster-recovery drill and
-  record the time it took.
+- Confirm encrypted off-site backups work and that `make restore-test` passes ([`stages/10-backup-dr.md`](stages/10-backup-dr.md)). Do one disaster-recovery drill and record the time it took.
 
 ### 10. Go-live check
 
-The generated project already contains the checklist at `docs/READINESS.md`, an exact
-copy of [`registers/project-readiness.md`](registers/project-readiness.md). Work through
-it in the project repo. **A system is not live for an external client until every item in
-sections A to D is ticked or has a written, dated exception.**
+The generated project already contains the checklist at `docs/READINESS.md`, an exact copy of [`registers/project-readiness.md`](registers/project-readiness.md). Work through it in the project repo. **A system is not live for an external client until every item in sections A to D is ticked or has a written, dated exception.**
 
 ### 11. Operate (stage 11)
 
-Follow the runbook in the project's `docs/RUNBOOK.md` and
-[`stages/11-operations-incidents.md`](stages/11-operations-incidents.md):
+Follow the runbook in the project's `docs/RUNBOOK.md` and [`stages/11-operations-incidents.md`](stages/11-operations-incidents.md):
 
 - Merge Dependabot PRs weekly, and keep the scheduled backups and restore tests green.
-- On an incident, handle it, then log it in [`registers/incident-log.md`](registers/incident-log.md)
-  in the playbook repo and fix the stage file that should have prevented it.
+- On an incident, handle it, then log it in [`registers/incident-log.md`](registers/incident-log.md) in the playbook repo and fix the stage file that should have prevented it.
 
 ### 12. Hand over or retire (stage 12)
 
-Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md): complete the
-handover pack, have a successor redeploy from the runbook, rotate credentials, and agree
-the data export and deletion terms. At the end of the project or a major release, run
-[`registers/retro-template.md`](registers/retro-template.md) and turn each lesson into a
-commit in the playbook repo.
+Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md): complete the handover pack, have a successor redeploy from the runbook, rotate credentials, and agree the data export and deletion terms. At the end of the project or a major release, run [`registers/retro-template.md`](registers/retro-template.md) and turn each lesson into a commit in the playbook repo.
 
 ## Quick reference
 
@@ -206,8 +178,7 @@ commit in the playbook repo.
 
 ## Keeping the playbook current
 
-The playbook only helps if it matches what you really do. Updates are event-driven, not
-calendar-driven:
+The playbook only helps if it matches what you really do. Updates are event-driven, not calendar-driven:
 
 | Trigger | Action |
 |---|---|
@@ -217,11 +188,9 @@ calendar-driven:
 | Once a year (January) | Review the tool inventory: drop anything unused, check versions and licence/cost |
 | A stage file disagrees with what you actually do | Either change the file or change what you do. Never leave the gap |
 
-**Rule of thumb:** if a playbook change does not also change the template, a checklist or
-an ADR, it probably doesn't matter enough to write down.
+**Rule of thumb:** if a playbook change does not also change the template, a checklist or an ADR, it probably doesn't matter enough to write down.
 
-When the template changes, existing projects pick it up with `copier update`, run from the
-project repo after committing the playbook change.
+When the template changes, existing projects pick it up with `copier update`, run from the project repo after committing the playbook change.
 
 ## What deliberately is *not* here
 

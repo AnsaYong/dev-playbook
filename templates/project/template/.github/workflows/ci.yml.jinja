@@ -1,4 +1,4 @@
-name: CI
+{% raw %}name: CI
 
 on:
   push:
@@ -40,9 +40,19 @@ jobs:
           --health-cmd "pg_isready -U app" --health-interval 5s
           --health-timeout 5s --health-retries 10
     env:
+{%- endraw %}
+{%- if use_fastapi %}
+      APP_DEBUG: "false"
+      APP_ALLOWED_HOSTS: localhost
+{%- if use_keycloak %}
+      OIDC_ISSUER: http://localhost:8080/auth/realms/ci
+      OIDC_AUDIENCE: ci-api
+{%- endif %}
+{%- else %}
       DJANGO_SECRET_KEY: ci-only
       DJANGO_DEBUG: "false"
-      POSTGRES_DB: app
+{%- endif %}
+{% raw %}      POSTGRES_DB: app
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
       POSTGRES_HOST: localhost
@@ -56,11 +66,19 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
+{%- endraw %}
+{%- if use_fastapi %}
+      - name: Migrations are up to date with the models
+        run: alembic upgrade head && alembic check
+      - name: Production config checks
+        run: python -m app.checks
+{%- else %}
       - name: Migrations are committed
         run: python manage.py makemigrations --check --dry-run
       - name: Deploy checks
         run: python manage.py check --deploy --fail-level ERROR
-      - name: Tests
+{%- endif %}
+{% raw %}      - name: Tests
         run: pytest --cov --cov-report=term-missing
       - name: Dependency audit
         run: pip-audit -r requirements.txt
@@ -94,3 +112,4 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+{% endraw %}

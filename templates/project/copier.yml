@@ -43,6 +43,22 @@ domain:
   help: Production hostname
   default: app.example.co.za
 
+backend_framework:
+  type: str
+  help: >-
+    Backend framework. Django (default) for admin/CRUD-heavy systems; FastAPI for
+    API-only, async-heavy or integration services. See stages/02-architecture-design.md.
+  choices:
+    Django + DRF: django
+    FastAPI + SQLAlchemy + Alembic: fastapi
+  default: django
+
+# Computed, never asked: used in file names and templates to switch backends.
+use_fastapi:
+  type: bool
+  when: false
+  default: "{{ backend_framework == 'fastapi' }}"
+
 multi_tenant:
   type: bool
   help: Multi-tenant with PostgreSQL row-level security?

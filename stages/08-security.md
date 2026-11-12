@@ -7,12 +7,12 @@ I did.
 
 **Identity & access**
 - OIDC via Keycloak for client-facing apps; MFA enforced for admin roles.
-- Roles mapped from Keycloak to Django groups; permissions checked in DRF permission classes.
+- Roles mapped from Keycloak to Django groups and checked in DRF permission classes; in FastAPI, roles are read from the token (`Principal.roles`) and checked in route dependencies you add.
 - Separate DB roles: `app` (no superuser, RLS applies), `migrator` (DDL), `backup` (read-only).
 
 **Tenant isolation**
 - Every tenant-scoped table has `tenant_id` + RLS policy using `current_setting('app.tenant_id')`.
-- Middleware sets `app.tenant_id` per request; tests prove cross-tenant access fails.
+- Django middleware, or the FastAPI session hook, sets `app.tenant_id`; tests prove cross-tenant access fails.
 
 **Secrets**
 - `.env` on server with `chmod 600`, owned by deploy user. Never in git, never in images.
@@ -21,8 +21,9 @@ I did.
 
 **Application**
 - Django: `SECURE_*` settings on, `DEBUG=False`, `ALLOWED_HOSTS` explicit, CSRF on, secure cookies.
+- FastAPI: debug off, explicit allowed hosts (`APP_ALLOWED_HOSTS`), trusted-host middleware, bearer tokens only (no cookies, so no CSRF surface); `python -m app.checks` enforces the config.
 - Nginx: HSTS, `X-Content-Type-Options`, `Referrer-Policy`, CSP, `client_max_body_size` set deliberately.
-- Rate limit login and upload endpoints (Nginx `limit_req` + DRF throttling).
+- Rate limit login and upload endpoints (Nginx `limit_req`; plus DRF throttling in Django).
 - File uploads: validate type and size; store outside web root; never execute.
 
 **Supply chain**
@@ -36,7 +37,7 @@ I did.
 
 ## Checklist (pre-go-live)
 
-- [ ] `python manage.py check --deploy` passes clean
+- [ ] `python manage.py check --deploy` (Django) or `python -m app.checks` (FastAPI) passes clean
 - [ ] securityheaders.com / Mozilla Observatory grade ≥ B (public sites)
 - [ ] Cross-tenant access tests green
 - [ ] No secrets in git history (`gitleaks detect` on full history)

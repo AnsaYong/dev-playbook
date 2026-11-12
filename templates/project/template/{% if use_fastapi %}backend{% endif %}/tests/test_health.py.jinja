@@ -1,0 +1,51 @@
+from unittest import mock
+
+
+def test_live_returns_ok(client):
+    response = client.get("/health/live")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_ready_ok_when_db_up_and_migrated(client):
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["checks"] == {"database": "ok", "migrations": "ok"}
+
+
+def test_ready_503_when_db_down(client):
+    with mock.patch("app.health._db_ping", side_effect=ConnectionError):
+        response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["status"] == "unavailable"
+
+
+def test_ready_503_when_migrations_pending(client):
+    with mock.patch("app.health._migration_state", return_value="pending"):
+        response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["checks"]["migrations"] == "pending"
+
+
+def test_api_requires_authentication(client):
+    response = client.get("/api/v1/me")
+    assert response.status_code == 401
+{%- if use_keycloak %}
+
+
+def test_api_rejects_invalid_token(client):
+    response = client.get("/api/v1/me", headers={"Authorization": "Bearer not-a-token"})
+    assert response.status_code == 401
+
+
+def test_api_returns_current_user(client):
+    claims = {
+        "sub": "abc",
+        "preferred_username": "alice",
+        "realm_access": {"roles": ["analyst"]},
+    }
+    with mock.patch("app.security.decode_token", return_value=claims):
+        response = client.get("/api/v1/me", headers={"Authorization": "Bearer anything"})
+    assert response.status_code == 200
+    assert response.json() == {"username": "alice", "roles": ["analyst"]}
+{%- endif %}

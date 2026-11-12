@@ -18,7 +18,7 @@ Project: ________  Owner: ________  Target go-live: ________
 - [ ] Dependabot enabled (06)
 
 ## C. Security
-- [ ] `manage.py check --deploy` clean (08)
+- [ ] Production config check clean: `manage.py check --deploy` (Django) or `python -m app.checks` (FastAPI) (08)
 - [ ] MFA for admins; all default passwords changed (08)
 - [ ] No secrets in git history (gitleaks full scan) (08)
 - [ ] Trivy: no unfixed CRITICAL (08)

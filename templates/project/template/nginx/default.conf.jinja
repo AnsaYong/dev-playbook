@@ -1,5 +1,5 @@
 # TLS: terminate here with certbot certs (public) or the client's CA cert (internal),
-# or in front of this container. Then set DJANGO_SECURE_SSL=true.
+# or in front of this container. Then set {% if use_fastapi %}APP_SECURE_SSL{% else %}DJANGO_SECURE_SSL{% endif %}=true.
 
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
@@ -33,6 +33,7 @@ server {
     # Metrics are for Prometheus on the internal network only.
     location = /metrics { deny all; }
 
+{%- if not use_fastapi %}
     location /admin/login/ {
         limit_req zone=login burst=5 nodelay;
         proxy_set_header Host $host;
@@ -41,8 +42,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_pass http://backend;
     }
+{%- endif %}
 
-    location ~ ^/(api|admin|health)/? {
+    location ~ ^/({% if use_fastapi %}api|health{% else %}api|admin|health{% endif %})/? {
         limit_req zone=api burst=40 nodelay;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -52,10 +54,13 @@ server {
         proxy_pass http://backend;
     }
 
+{%- if not use_fastapi %}
+
     location /static/ {
         proxy_pass http://backend;
         expires 7d;
     }
+{%- endif %}
 {%- if use_keycloak %}
 
     location /auth/ {

@@ -34,3 +34,4 @@ write a new ADR and mark the old one `Superseded by ADR-XXXX`.
 | [0003](0003-keycloak-oidc.md) | Keycloak (OIDC) for client-facing authentication | Projects with external users |
 | [0004](0004-docker-compose-single-vm.md) | Docker Compose on a single Ubuntu LTS VM | All projects |
 | [0005](0005-prometheus-grafana-external-uptime.md) | Prometheus + Grafana on-host, plus an external uptime check | All deployed projects |
+| [0006](0006-fastapi-as-second-backend.md) | FastAPI + SQLAlchemy + Alembic as a second backend option, chosen in the one project template | Projects meeting the stage 02 criteria |

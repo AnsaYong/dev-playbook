@@ -34,10 +34,17 @@ audit: ## Dependency vulnerability scan
 	$(DCDEV) run --rm --no-deps backend pip-audit -r requirements.txt
 
 migrate: ## Apply migrations
+{%- if use_fastapi %}
+	$(DC) run --rm backend alembic upgrade head
+
+shell: ## Python shell with the database session available
+	$(DC) run --rm backend python -i -c "from app.db import SessionLocal, engine"
+{%- else %}
 	$(DC) run --rm backend python manage.py migrate
 
 shell: ## Django shell
 	$(DC) run --rm backend python manage.py shell
+{%- endif %}
 
 backup: ## Dump databases and media to ./backups
 	scripts/backup.sh

@@ -1,0 +1,37 @@
+"""Tenant isolation via PostgreSQL row-level security (ADR-0002).
+
+Every database transaction opened through a session that carries a tenant id starts with
+``set_config('app.tenant_id', <id>, true)``. RLS policies on tenant-scoped tables compare
+against it, so a missing ``WHERE tenant_id = ...`` in a route cannot leak another tenant's rows.
+
+The setting is transaction-local (``is_local=true``), so it disappears at commit or rollback.
+A pooled connection can therefore never carry one tenant's id into another request, and the
+``after_begin`` hook re-applies it if a route commits and starts a new transaction.
+
+Where the tenant id comes from is project-specific: by default the ``tenant_id`` claim of the
+access token (see app/security.py). An unset tenant means "see nothing".
+
+Example policy for a table, in an Alembic migration (``op.execute``):
+
+    ALTER TABLE samples_sample ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE samples_sample FORCE ROW LEVEL SECURITY;
+    CREATE POLICY tenant_isolation ON samples_sample
+        USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint)
+        WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::bigint);
+
+The app must connect as a role that is NOT a superuser and does NOT have BYPASSRLS.
+"""
+
+from sqlalchemy import event, text
+from sqlalchemy.orm import Session
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_tenant(session: Session, transaction, connection) -> None:  # noqa: ANN001
+    tenant_id = session.info.get("tenant_id", "")
+    connection.execute(text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
+
+
+def set_tenant(session: Session, tenant_id: str) -> None:
+    """Scope every later transaction of this session to ``tenant_id`` ("" = no tenant)."""
+    session.info["tenant_id"] = tenant_id

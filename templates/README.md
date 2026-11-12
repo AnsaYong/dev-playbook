@@ -8,7 +8,7 @@ following the playbook instead of being retrofitted later.
 
 | Folder | What it generates | Use it when |
 |---|---|---|
-| [`project/`](project/) | A complete, runnable web project (Django + React + Postgres + Compose, with CI, deploy, backup and monitoring) | Starting any new project |
+| [`project/`](project/) | A complete, runnable web project (Django or FastAPI backend, React, Postgres, Compose, with CI, deploy, backup and monitoring) | Starting any new project |
 
 Templates are rendered with [Copier](https://copier.readthedocs.io), which asks a few
 questions and writes a new project folder. Nothing here is meant to be run or edited

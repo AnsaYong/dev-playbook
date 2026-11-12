@@ -6,7 +6,7 @@
 ## Context
 
 This project was scaffolded from the engineering playbook, which already decides the
-default stack (Django/DRF, React/Vite, PostgreSQL with RLS, optional Keycloak, Docker
+default stack (Django/DRF or FastAPI, React/Vite, PostgreSQL with RLS, optional Keycloak, Docker
 Compose on one VM, Prometheus/Grafana).
 
 ## Decision

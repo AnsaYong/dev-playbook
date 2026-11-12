@@ -6,6 +6,7 @@
 
 - Dependabot PRs merged weekly in a batch; majors get their own branch and test pass.
 - Django: stay on an LTS or a supported release; plan upgrades when a version has < 6 months support left.
+- FastAPI: pre-1.0, so read the release notes on every upgrade and keep SQLAlchemy and Alembic in step.
 - PostgreSQL: major upgrade every ~2 years via dump/restore on staging first.
 - Track tech debt as GitHub Issues labelled `debt`; spend ~10–20 % of each cycle on it.
 - Delete unused features and code; less surface means less maintenance.

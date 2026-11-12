@@ -1,0 +1,25 @@
+"""Request dependencies: database sessions."""
+
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.db import SessionLocal
+from app.security import CurrentPrincipal
+{%- if multi_tenant %}
+from app.tenancy import set_tenant
+{%- endif %}
+
+
+def get_db(principal: CurrentPrincipal) -> Iterator[Session]:
+    """Session for authenticated routes{% if multi_tenant %}, scoped to the caller's tenant{% endif %}."""
+    with SessionLocal() as session:
+{%- if multi_tenant %}
+        set_tenant(session, principal.tenant_id)
+{%- endif %}
+        yield session
+
+
+DbSession = Annotated[Session, Depends(get_db)]

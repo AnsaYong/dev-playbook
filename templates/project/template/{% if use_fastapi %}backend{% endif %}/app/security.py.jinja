@@ -1,0 +1,87 @@
+"""Authentication{% if use_keycloak %} with Keycloak-issued JWT access tokens (ADR-0003){% endif %}."""
+
+from dataclasses import dataclass
+from typing import Annotated
+
+{% if use_keycloak -%}
+import jwt
+{% endif -%}
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+{% if use_keycloak %}
+from app.config import settings
+{% endif %}
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+@dataclass(frozen=True)
+class Principal:
+    username: str
+    email: str = ""
+    tenant_id: str = ""
+    roles: tuple[str, ...] = ()
+
+
+def _unauthorized(detail: str) -> HTTPException:
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED, detail, headers={"WWW-Authenticate": "Bearer"}
+    )
+{%- if use_keycloak %}
+
+
+_jwks_client: jwt.PyJWKClient | None = None
+
+
+def _jwks() -> jwt.PyJWKClient:
+    global _jwks_client  # noqa: PLW0603
+    if _jwks_client is None:
+        _jwks_client = jwt.PyJWKClient(
+            f"{settings.oidc_issuer}/protocol/openid-connect/certs", cache_keys=True
+        )
+    return _jwks_client
+
+
+def decode_token(token: str) -> dict:
+    """Verify signature, expiry, issuer and audience; return the token claims."""
+    key = _jwks().get_signing_key_from_jwt(token).key
+    return jwt.decode(
+        token,
+        key,
+        algorithms=["RS256"],
+        audience=settings.oidc_audience,
+        issuer=settings.oidc_issuer,
+    )
+
+
+def current_principal(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> Principal:
+    if credentials is None:
+        raise _unauthorized("Not authenticated")
+    try:
+        claims = decode_token(credentials.credentials)
+    except jwt.PyJWTError as exc:
+        raise _unauthorized("Invalid token") from exc
+    return Principal(
+        username=claims.get("preferred_username") or claims["sub"],
+        email=claims.get("email", ""),
+        # Map a "tenant_id" claim in Keycloak (user attribute -> token mapper).
+        tenant_id=str(claims.get("tenant_id", "")),
+        roles=tuple(claims.get("realm_access", {}).get("roles", [])),
+    )
+{%- else %}
+
+
+def current_principal(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> Principal:
+    """Placeholder: rejects every request until you plug in real authentication.
+
+    Replace the body with your scheme (for example validate a token and return a Principal).
+    The rest of the app only depends on this function, so nothing else needs to change.
+    """
+    raise _unauthorized("Authentication is not configured")
+{%- endif %}
+
+
+CurrentPrincipal = Annotated[Principal, Depends(current_principal)]

@@ -1,0 +1,14 @@
+"""Database engine, session factory and declarative base."""
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from app.config import settings
+
+
+class Base(DeclarativeBase):
+    """Base class for all models. Alembic autogenerate reads ``Base.metadata``."""
+
+
+engine = create_engine(settings.database_url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+SessionLocal = sessionmaker(engine, expire_on_commit=False)

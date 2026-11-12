@@ -21,6 +21,33 @@ Inside `template/`, a `.jinja` suffix means the file is rendered with your answe
 suffix is removed in the output). A filename wrapped in a condition, such as
 `{% if use_keycloak %}keycloak{% endif %}`, is created only when that answer is yes.
 
+## Two backends, one template
+
+`backend_framework` chooses **Django + DRF** (default) or **FastAPI + SQLAlchemy + Alembic**
+(ADR-0006; criteria in `stages/02-architecture-design.md`). Everything outside `backend/` is
+shared. Copier computes a hidden `use_fastapi` flag from the answer, and two folders in
+`template/` both render to `backend/`, only one of them non-empty:
+
+| Source folder | Rendered when |
+|---|---|
+| `template/{% if not use_fastapi %}backend{% endif %}/` | Django |
+| `template/{% if use_fastapi %}backend{% endif %}/` | FastAPI |
+
+Both backends must honour this contract, because the shared files depend on it:
+
+- `dev` and `prod` Docker targets; the app listens on port 8000.
+- `/health/live` and `/health/ready` (JSON, 503 when not ready), `/metrics`, API under `/api/v1/`, docs under `/api/docs`.
+- Configuration from environment variables; the database from the `POSTGRES_*` variables.
+- A migrate command (`manage.py migrate` or `alembic upgrade head`) and a migrations table
+  (`django_migrations` or `alembic_version`), used by `deploy.sh`, `make migrate` and `restore-test.sh`.
+- `requirements.txt` and `requirements-dev.txt` with `pytest`, `ruff` and `pip-audit`.
+
+Shared files that differ by framework are `.jinja` files with an `{% if use_fastapi %}` branch:
+`Makefile`, `compose.dev.yml`, `scripts/deploy.sh`, `scripts/restore-test.sh`,
+`monitoring/alerts.yml`, `nginx/default.conf`, `.env.example`, `.github/workflows/ci.yml`, `README.md`
+and `docs/ARCHITECTURE.md`. `ci.yml` wraps its GitHub `${{ }}` expressions in `{% raw %}`
+blocks, so keep that when editing it.
+
 ## Questions asked
 
 | Question | Effect |
@@ -28,8 +55,9 @@ suffix is removed in the output). A filename wrapped in a condition, such as
 | `project_name`, `project_slug`, `description`, `author_name` | Names and docs headers; the slug names containers, images and paths |
 | `github_owner` | Where release images are pushed (GHCR) |
 | `domain` | Production hostname used in allowed hosts, Nginx and the runbook |
-| `multi_tenant` | Adds the row-level-security tenancy middleware and its tests |
-| `use_keycloak` | Adds Keycloak services, JWT auth code and realm-export folder |
+| `backend_framework` | `django` (default) or `fastapi`; picks the `backend/` folder and the framework-specific branches in shared files |
+| `multi_tenant` | Adds the row-level-security tenancy hook (Django middleware or FastAPI session hook) and its tests |
+| `use_keycloak` | Adds Keycloak services, JWT auth code (`oidc.py` or `security.py`) and realm-export folder |
 
 ## What a generated project contains
 
@@ -37,7 +65,7 @@ Each item implements a stage, so changing a stage default usually means changing
 
 | Area | Included | Stage |
 |---|---|---|
-| App | Django/DRF backend with health endpoints, React/Vite frontend | 02, 04 |
+| App | Django/DRF or FastAPI backend with health endpoints, React/Vite frontend | 02, 04 |
 | Environment | Compose files (prod-like and dev), `.env.example`, `Makefile` | 03 |
 | Quality | Pre-commit hooks, backend tests, linting config | 04, 05 |
 | CI/CD | CI and release workflows, Dependabot, deploy script with automatic rollback | 06 |
@@ -50,7 +78,9 @@ Each item implements a stage, so changing a stage default usually means changing
 ## Changing the template
 
 1. Edit the file under `template/` (or `copier.yml`).
-2. Generate a throwaway project from your working copy, then run `make dev` and `make test` in it.
+2. Generate a throwaway project **for each framework** from your working copy (`copier copy --trust
+   --defaults -d backend_framework=fastapi <template> <dir>`, then again with `django`), and run
+   `make dev` and `make test` in each. A change to a shared file must work for both.
 3. Update the matching stage file, ADR or register in the same commit.
 4. Commit. Existing projects pick it up with `copier update`.
 
