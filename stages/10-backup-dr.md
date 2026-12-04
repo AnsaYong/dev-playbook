@@ -6,7 +6,7 @@
 
 | Item | Method |
 |---|---|
-| App database | `pg_dump -Fc` nightly (`scripts/backup.sh`) |
+| App database | `pg_dump -Fc` nightly as the `backup` role (`scripts/backup.sh`) |
 | Keycloak database | same script, separate dump |
 | Media/uploads volume | restic snapshot |
 | `.env` and TLS certs | encrypted copy in password manager / restic |
@@ -37,7 +37,7 @@ they own.
 1. Provision Ubuntu VM per `07-deployment-infrastructure.md` host baseline.
 2. Install Docker; clone repo; restore `.env` from password manager.
 3. `docker compose pull` the last good tag.
-4. Restore DB: `scripts/restore.sh <dump>`; restore media from restic.
+4. Restore DB: `scripts/restore.sh <dump>` (also restores ownership and grants); restore media from restic.
 5. `make up`; verify `/health/ready`; run E2E smoke.
 6. Update DNS / tell the client's IT the new IP.
 7. Log the event in `registers/incident-log.md`; record actual RTO.

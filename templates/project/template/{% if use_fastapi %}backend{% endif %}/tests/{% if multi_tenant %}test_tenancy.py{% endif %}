@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db import engine
-from app.tenancy import set_tenant
+from app.tenancy import role_can_bypass_rls, set_tenant
 
 
 @pytest.fixture
@@ -71,3 +71,10 @@ def test_tenant_survives_a_commit(rls_table):
 def test_tenant_does_not_leak_to_next_session(rls_table):
     _visible_values("1")
     assert _visible_values("") == []
+
+
+def test_role_check_detects_bypass(rls_table):
+    with Session(engine) as session:
+        assert role_can_bypass_rls(session.connection()) is True  # superuser
+        _become_restricted(session)
+        assert role_can_bypass_rls(session.connection()) is False

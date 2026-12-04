@@ -16,7 +16,9 @@
 ## Non-negotiable tests
 
 1. **Tenant isolation:** for every tenant-scoped endpoint, a test that user of tenant A gets
-   404/403 on tenant B's objects. Plus a DB-level test that RLS blocks a raw query.
+   404/403 on tenant B's objects. Plus a DB-level test that RLS blocks a raw query. A test that
+   switches to a restricted role proves the policy only; the **running app's own role** is
+   checked by `/health/ready` and must not be a superuser.
 2. **Permissions:** anonymous → 401; wrong role → 403.
 3. **Migrations:** CI runs `makemigrations --check` (Django) or `alembic check` (FastAPI) and applies all migrations to an empty DB.
 4. **Health endpoints** return 200 when healthy and non-200 when the DB is down.

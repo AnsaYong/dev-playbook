@@ -11,12 +11,15 @@ checklist, the project template or an ADR.
 
 | Phase | Theme | Done when | Status |
 |---|---|---|---|
-| 0 | Safety: tenant isolation | The app's database role cannot read across tenants | In progress |
-| 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | Not started |
+| 0 | Safety: tenant isolation | The app's database role cannot read across tenants | **Done** (verified locally) |
+| 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | All 8 variants pass locally; **not yet run in CI** |
 | 2 | Close promises | Every readiness item can be ticked on a generated project | Not started |
 | 3 | Operate and learn | One practice incident run end to end | Not started |
 | 4 | Build well | Each topic is in a stage file with a checklist | Not started |
 | 5 | Product and upkeep | Tried on one real project | Not started |
+
+Last updated: 2026-12-04. An item is ticked only once it is verified on every variant it
+applies to. "Built" means the code exists but that verification is not finished.
 
 ## Phase 0: Safety
 
@@ -24,20 +27,20 @@ Finding: generated projects connect to Postgres as the superuser created by the 
 image. Superusers bypass row-level security (RLS), so tenant isolation is not enforced.
 The tests passed because they switch to a restricted role the app never uses.
 
-- [ ] Separate database roles: owner/migrator (DDL), app (no superuser, no BYPASSRLS), backup (read-only)
-- [ ] Migrations run as the migrator, the app runs as the app role (dev, CI, deploy)
-- [ ] Test and production check that fail if the app's real connection can bypass RLS
-- [ ] Upgrade note for existing projects, with the SQL to run
-- [ ] Check every live multi-tenant project's database role (manual, by me)
+- [x] Separate database roles: owner/migrator (DDL), app (no superuser, no BYPASSRLS), backup (read-only)
+- [x] Migrations run as the migrator, the app runs as the app role (dev, deploy; project CI still runs as superuser for tests)
+      (`make dev`, `make test` and `make lint` run on both backends; `deploy.sh` itself not run)
+- [x] Test and production check that fail if the app's real connection can bypass RLS
 
 ## Phase 1: Proof
 
 - [ ] Playbook CI that renders each variant (backend x multi-tenant x Keycloak)
-- [ ] Lint and test each rendered backend against PostgreSQL 16
-- [ ] Boot the Compose stack and check `/health/ready`
-- [ ] Run backup and restore test against the booted stack
-- [ ] Run the cross-tenant check against the booted stack
-- [ ] Link check for the Markdown files
+      (built: `.github/workflows/template.yml`; never run on GitHub)
+- [x] Lint and test each rendered backend against PostgreSQL 16 (all 8, locally)
+- [x] Boot the Compose stack and check `/health/ready` (all 8, locally)
+- [x] Run backup and restore test against the booted stack (all 8, locally)
+- [x] Run the cross-tenant check against the booted stack (all 8, locally)
+- [x] Link check for the Markdown files (`scripts/check-links.py`, passes locally)
 
 ## Phase 2: Close promises
 

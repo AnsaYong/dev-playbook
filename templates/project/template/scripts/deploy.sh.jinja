@@ -38,7 +38,7 @@ fi
 export APP_TAG="$TARGET"
 dc pull backend nginx
 log "running migrations"
-{% if use_fastapi %}dc run --rm backend alembic upgrade head{% else %}dc run --rm backend python manage.py migrate --noinput{% endif %}
+dc run --rm migrate
 start_tag "$TARGET"
 
 if wait_healthy; then

@@ -19,6 +19,7 @@ Project: ________  Owner: ________  Target go-live: ________
 
 ## C. Security
 - [ ] Production config check clean: `manage.py check --deploy` (Django) or `python -m app.checks` (FastAPI) (08)
+- [ ] App database role is not a superuser; `/health/ready` shows `rls: ok` if multi-tenant (08)
 - [ ] MFA for admins; all default passwords changed (08)
 - [ ] No secrets in git history (gitleaks full scan) (08)
 - [ ] Trivy: no unfixed CRITICAL (08)

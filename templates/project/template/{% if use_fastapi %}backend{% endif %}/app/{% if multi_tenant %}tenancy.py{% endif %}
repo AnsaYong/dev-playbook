@@ -32,6 +32,12 @@ def _apply_tenant(session: Session, transaction, connection) -> None:  # noqa: A
     connection.execute(text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": tenant_id})
 
 
+def role_can_bypass_rls(connection) -> bool:  # noqa: ANN001
+    """True if the current database role ignores row-level security (superuser or BYPASSRLS)."""
+    query = text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
+    return bool(connection.execute(query).scalar_one())
+
+
 def set_tenant(session: Session, tenant_id: str) -> None:
     """Scope every later transaction of this session to ``tenant_id`` ("" = no tenant)."""
     session.info["tenant_id"] = tenant_id

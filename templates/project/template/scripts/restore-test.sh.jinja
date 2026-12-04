@@ -25,12 +25,14 @@ log "testing restore of $DUMP"
 docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=restoretest -e POSTGRES_DB=restoretest \
   "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 30); do
-  docker exec "$CONTAINER" pg_isready -U postgres -d restoretest >/dev/null 2>&1 && break
+  # -h 127.0.0.1: the image's temporary first-run server does not listen on TCP.
+  docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d restoretest >/dev/null 2>&1 && break
   sleep 2
 done
 
 docker cp "$DUMP" "$CONTAINER:/tmp/restore.dump"
-docker exec "$CONTAINER" pg_restore -U postgres -d restoretest --no-owner --exit-on-error /tmp/restore.dump
+docker exec "$CONTAINER" pg_restore -U postgres -d restoretest --no-owner --no-privileges \
+  --exit-on-error /tmp/restore.dump
 
 q() { docker exec "$CONTAINER" psql -U postgres -d restoretest -tAc "$1"; }
 

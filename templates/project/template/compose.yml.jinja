@@ -10,16 +10,23 @@ services:
     image: postgres:16.4
     restart: unless-stopped
     environment:
+      # Superuser: database setup only. The app never connects with it (see db/roles.sh).
       POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${DB_ADMIN_USER:?set DB_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD in .env}
+      APP_DB_USER: ${POSTGRES_USER}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      # -h 127.0.0.1: not ready until first-run setup (including roles) has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 120s   # first run initialises the database, which is slow on some disks
     deploy:
       resources: { limits: { memory: 2g } }
     logging: *logging
@@ -31,12 +38,33 @@ services:
     env_file: .env
     environment:
       MEDIA_ROOT: /app/media
+      DB_ADMIN_PASSWORD: ""       # the app must not hold the other roles' credentials
+      DB_MIGRATOR_PASSWORD: ""
     volumes:
       - media:/app/media
     depends_on:
       db: { condition: service_healthy }
     deploy:
       resources: { limits: { memory: 1g } }
+    logging: *logging
+
+  # One-off schema migrations, run as the migrator role: `make migrate` and deploy.sh.
+  migrate:
+    image: ${REGISTRY:-local}/{{ project_slug }}-backend:${APP_TAG:-local}
+    build: { context: ./backend, target: prod }
+    profiles: [tools]
+    env_file: .env
+    environment:
+      POSTGRES_USER: migrator
+      POSTGRES_PASSWORD: ${DB_MIGRATOR_PASSWORD}
+      DB_ADMIN_PASSWORD: ""
+{%- if use_fastapi %}
+    command: ["alembic", "upgrade", "head"]
+{%- else %}
+    command: ["python", "manage.py", "migrate", "--noinput"]
+{%- endif %}
+    depends_on:
+      db: { condition: service_healthy }
     logging: *logging
 
   nginx:
@@ -47,6 +75,9 @@ services:
       - "${HTTP_PORT:-8080}:80"
     depends_on:
       backend: { condition: service_healthy }
+{%- if use_keycloak %}
+      keycloak: { condition: service_started }   # nginx will not start if the name is unknown
+{%- endif %}
     deploy:
       resources: { limits: { memory: 256m } }
     logging: *logging
@@ -146,7 +177,7 @@ services:
     profiles: [monitoring]
     restart: unless-stopped
     environment:
-      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://${DB_ADMIN_USER}:${DB_ADMIN_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
     depends_on:
       db: { condition: service_healthy }
     logging: *logging

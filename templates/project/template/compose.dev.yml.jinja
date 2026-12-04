@@ -5,14 +5,14 @@ services:
 
   backend:
     build: { context: ./backend, target: dev }
-    image: local/dev-backend
+    image: local/{{ project_slug }}-dev-backend
     environment:
 {%- if use_fastapi %}
       APP_DEBUG: "true"
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 {%- else %}
       DJANGO_DEBUG: "true"
-    command: ["sh", "-c", "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 {%- endif %}
     volumes:
       - ./backend:/app
@@ -21,6 +21,38 @@ services:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health/live"]
       interval: 10s
       retries: 10
+
+  migrate:
+    build: { context: ./backend, target: dev }
+    image: local/{{ project_slug }}-dev-backend
+    environment:
+{%- if use_fastapi %}
+      APP_DEBUG: "true"
+{%- else %}
+      DJANGO_DEBUG: "true"
+{%- endif %}
+    volumes:
+      - ./backend:/app
+
+  # Tests create and drop their own database and roles, so they need the superuser.
+  test:
+    build: { context: ./backend, target: dev }
+    image: local/{{ project_slug }}-dev-backend
+    profiles: [tools]
+    env_file: .env
+    environment:
+      POSTGRES_USER: ${DB_ADMIN_USER}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+{%- if use_fastapi %}
+      APP_DEBUG: "true"
+{%- else %}
+      DJANGO_DEBUG: "true"
+{%- endif %}
+    command: ["pytest", "--cov", "--cov-report=term-missing"]
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db: { condition: service_healthy }
 
   frontend:
     image: node:22-alpine

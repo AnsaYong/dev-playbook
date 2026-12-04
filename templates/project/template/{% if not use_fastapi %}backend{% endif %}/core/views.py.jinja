@@ -5,6 +5,10 @@ from django.db.migrations.executor import MigrationExecutor
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+{%- if multi_tenant %}
+
+from core.tenancy import role_can_bypass_rls
+{%- endif %}
 
 
 def live(request):
@@ -17,8 +21,15 @@ def _db_ping() -> None:
         cursor.execute("SELECT 1")
 
 
+{% if multi_tenant -%}
+def _rls_state() -> str:
+    """'ok' only if row-level security applies to the role the app is connected as."""
+    return "unsafe database role" if role_can_bypass_rls() else "ok"
+
+
+{% endif -%}
 def ready(request):
-    """DB reachable and all migrations applied — used by uptime checks and deploys."""
+    """DB reachable, migrations applied{% if multi_tenant %}, tenant isolation in force{% endif %}."""
     checks = {}
     try:
         _db_ping()
@@ -26,10 +37,13 @@ def ready(request):
         executor = MigrationExecutor(connection)
         pending = executor.migration_plan(executor.loader.graph.leaf_nodes())
         checks["migrations"] = "ok" if not pending else f"{len(pending)} pending"
+{%- if multi_tenant %}
+        checks["rls"] = _rls_state()
+{%- endif %}
     except Exception as exc:  # noqa: BLE001 — report any failure as not ready
         checks["database"] = f"error: {exc.__class__.__name__}"
 
-    healthy = all(value == "ok" for value in checks.values()) and len(checks) == 2
+    healthy = all(value == "ok" for value in checks.values()) and len(checks) == {% if multi_tenant %}3{% else %}2{% endif %}
     return JsonResponse(
         {"status": "ok" if healthy else "unavailable", "checks": checks},
         status=200 if healthy else 503,

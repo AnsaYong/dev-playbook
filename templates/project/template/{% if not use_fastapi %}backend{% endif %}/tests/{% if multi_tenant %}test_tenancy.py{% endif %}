@@ -8,7 +8,7 @@ API and through a raw ORM query.
 import pytest
 from django.db import connection
 
-from core.tenancy import set_tenant
+from core.tenancy import role_can_bypass_rls, set_tenant
 
 pytestmark = pytest.mark.django_db
 
@@ -52,3 +52,10 @@ def test_tenant_sees_only_own_rows(rls_table):
 def test_no_tenant_sees_nothing(rls_table):
     set_tenant("")
     assert _visible_values() == []
+
+
+def test_role_check_detects_bypass(rls_table):
+    assert role_can_bypass_rls() is False  # the fixture switched to a restricted role
+    with connection.cursor() as cur:
+        cur.execute("RESET ROLE")
+    assert role_can_bypass_rls() is True  # superuser
