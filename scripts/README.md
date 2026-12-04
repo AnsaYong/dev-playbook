@@ -59,7 +59,7 @@ done
 ### What one run does
 
 1. Fails if Git ignores a template file, then generates the project into a temporary folder and creates a throwaway `.env`.
-2. Runs lint, format check and backend tests against PostgreSQL 16.
+2. Runs `make lint` (lint and format check) and `make test` against PostgreSQL 16.
 3. Boots the production-like stack, migrates and checks `/health/ready` through Nginx.
    With Keycloak, it also checks that Keycloak answers through Nginx.
 4. Checks that the app's database role is not a superuser and cannot create tables.

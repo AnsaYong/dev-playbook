@@ -67,9 +67,9 @@ app_sql() {
 
 step "lint and tests (dev image, PostgreSQL 16)"
 dcdev build --quiet test
-dcdev run --rm --no-deps test ruff check .
-dcdev run --rm --no-deps test ruff format --check .
-dcdev run --rm test
+# Through make, as a developer runs them (on Linux this also proves file permissions).
+make lint
+make test
 dcdev down -v >/dev/null 2>&1
 
 step "boot the production-like stack"
