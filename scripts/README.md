@@ -66,7 +66,10 @@ done
 5. Creates a tenant-scoped table and checks that tenants cannot see each other's rows.
 6. Takes a backup, runs the restore test, restores into the live database and re-checks isolation.
 7. Checks that `make db-roles` logic hands stray tables to the `migrator` role.
-8. Removes the containers, volumes and temporary folder.
+8. Checks that the metrics exporter connects with a statistics-only role.
+9. Deploys with `deploy.sh` to an empty stack through a local registry, releases a migration,
+   rolls back, then releases a crashing build and checks it is rolled back automatically.
+10. Removes the containers, volumes and temporary folder.
 
 A run succeeded if it ends with `PASSED`. On failure, the last `===` line names the step.
 
@@ -79,6 +82,7 @@ the database behaviour are the same.
 |---|---|
 | `KEEP=1` | Keep the stack and the generated project for debugging; the path is printed at the end |
 | `HTTP_PORT=18081` | Use another port (default `18080`) |
+| `REGISTRY_PORT=15056` | Port of the throwaway image registry (default `15055`) |
 
 Do not run the same variant twice at once, and give parallel runs different ports.
 After a `KEEP=1` run, remove the stack from the printed folder with
@@ -88,8 +92,7 @@ After a `KEEP=1` run, remove the stack from the printed folder with
 
 - `make dev` and the React development server.
 - Logging in through a real Keycloak.
-- The monitoring stack and alerts.
-- `deploy.sh` and rollback.
+- Prometheus, Grafana, node-exporter and alerts (only the Postgres exporter is started).
 - TLS.
 
 ## Testing inside a generated project

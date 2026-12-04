@@ -29,7 +29,7 @@ The tests passed because they switch to a restricted role the app never uses.
 
 - [x] Separate database roles: owner/migrator (DDL), app (no superuser, no BYPASSRLS), backup (read-only)
 - [x] Migrations run as the migrator, the app runs as the app role (dev, deploy; project CI still runs as superuser for tests)
-      (`make dev`, `make test` and `make lint` run on both backends; `deploy.sh` itself not run)
+      (`make dev`, `make test` and `make lint` run on both backends)
 - [x] Test and production check that fail if the app's real connection can bypass RLS
 
 ## Phase 1: Proof
@@ -40,6 +40,9 @@ The tests passed because they switch to a restricted role the app never uses.
 - [x] Boot the Compose stack and check `/health/ready` (all 8, locally)
 - [x] Run backup and restore test against the booted stack (all 8, locally)
 - [x] Run the cross-tenant check against the booted stack (all 8, locally)
+- [x] `deploy.sh`: first release, migration, rollback, automatic rollback (Django and FastAPI,
+      multi-tenant, locally)
+- [x] Metrics exporter uses a statistics-only database role (Django and FastAPI, locally)
 - [x] Link check for the Markdown files (`scripts/check-links.py`, passes locally)
 
 ## Phase 2: Close promises
@@ -56,6 +59,9 @@ For each: build it, or remove the claim.
 - [ ] Release workflow refuses a tag without green CI (stage 06)
 - [ ] `BRIEF.md`, `ACCESS.md`, `RISKS.md`, `DEPENDENCIES.md` in the template (stages 01, 12)
 - [ ] git-cliff changelog configuration (stage 04)
+- [ ] Committed `package-lock.json` and kept dependency volume: `make dev` reinstalls on every start
+- [ ] Faster automatic rollback: a crashing release takes about 4 minutes, mostly the 180 s
+      startup grace in the Dockerfiles
 
 ## Phase 3: Operate and learn
 

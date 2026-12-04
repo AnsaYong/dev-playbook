@@ -1,5 +1,9 @@
 from unittest import mock
 
+import pytest
+
+from app import health
+
 
 def test_live_returns_ok(client):
     response = client.get("/health/live")
@@ -40,6 +44,19 @@ def test_ready_503_when_migrations_pending(client):
         response = client.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["checks"]["migrations"] == "pending"
+
+
+@pytest.mark.parametrize(
+    ("database_heads", "expected"),
+    [
+        ((), "pending"),  # behind: nothing applied yet
+        (("from_a_newer_release",), "ok"),  # ahead: we were rolled back
+    ],
+)
+def test_migration_state_when_database_differs(database_heads, expected):
+    with mock.patch("app.health.MigrationContext.configure") as configure:
+        configure.return_value.get_current_heads.return_value = database_heads
+        assert health._migration_state() == expected
 
 
 def test_api_requires_authentication(client):

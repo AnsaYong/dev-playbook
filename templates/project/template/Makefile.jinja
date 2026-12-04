@@ -3,6 +3,11 @@ SHELL := /bin/bash
 DC := docker compose -f compose.yml
 DCDEV := docker compose -f compose.yml -f compose.dev.yml
 
+# On a deployed server, act on the release that is running, not APP_TAG from .env.
+ifneq (,$(wildcard .deploy/current_tag))
+export APP_TAG := $(shell cat .deploy/current_tag)
+endif
+
 .PHONY: help dev up down logs monitoring test lint migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help

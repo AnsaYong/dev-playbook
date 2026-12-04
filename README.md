@@ -82,7 +82,7 @@ Copier asks for the project name, slug, description, author, GitHub owner, produ
 
 ```bash
 cd ~/code/my-new-project
-cp .env.example .env     # then replace every CHANGE_ME value (three database passwords)
+cp .env.example .env     # then replace every CHANGE_ME value (four database passwords)
 git init && git add -A && git commit -m "chore: scaffold from dev-playbook"
 make dev                 # app up with hot reload; in another terminal: make test
 ```

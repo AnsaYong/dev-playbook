@@ -4,13 +4,14 @@
 #   app role   : what the running application uses. No superuser, no BYPASSRLS, no DDL.
 #   migrator   : owns the schema and runs migrations. BYPASSRLS so data migrations see all rows.
 #   backup     : read-only, BYPASSRLS so dumps are complete. No password (container socket only).
+#   monitor    : statistics only (pg_monitor), for the Prometheus postgres exporter.
 #
 # Runs automatically when the database volume is first created, and on demand with
 # `make db-roles` (for example after a restore).
 # The superuser (POSTGRES_USER inside this container) is for setup only.
 set -euo pipefail
 
-: "${APP_DB_USER:?}" "${APP_DB_PASSWORD:?}" "${DB_MIGRATOR_PASSWORD:?}"
+: "${APP_DB_USER:?}" "${APP_DB_PASSWORD:?}" "${DB_MIGRATOR_PASSWORD:?}" "${DB_MONITOR_PASSWORD:?}"
 
 if [[ "$APP_DB_USER" == "$POSTGRES_USER" ]]; then
   echo "ERROR: the app role ($APP_DB_USER) must not be the database superuser." >&2
@@ -19,15 +20,18 @@ if [[ "$APP_DB_USER" == "$POSTGRES_USER" ]]; then
 fi
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-  -v app="$APP_DB_USER" -v app_pw="$APP_DB_PASSWORD" -v mig_pw="$DB_MIGRATOR_PASSWORD" <<'SQL'
+  -v app="$APP_DB_USER" -v app_pw="$APP_DB_PASSWORD" -v mig_pw="$DB_MIGRATOR_PASSWORD" \
+  -v mon_pw="$DB_MONITOR_PASSWORD" <<'SQL'
 SELECT format('CREATE ROLE %I', name)
-FROM (VALUES (:'app'), ('migrator'), ('backup')) AS wanted(name)
+FROM (VALUES (:'app'), ('migrator'), ('backup'), ('monitor')) AS wanted(name)
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = wanted.name) \gexec
 
 ALTER ROLE :"app" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'app_pw';
 ALTER ROLE migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS PASSWORD :'mig_pw';
 ALTER ROLE backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
 GRANT pg_read_all_data TO backup;
+ALTER ROLE monitor LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'mon_pw';
+GRANT pg_monitor TO monitor;
 
 GRANT USAGE, CREATE ON SCHEMA public TO migrator;
 GRANT USAGE ON SCHEMA public TO :"app";

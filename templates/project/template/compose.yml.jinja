@@ -17,6 +17,7 @@ services:
       APP_DB_USER: ${POSTGRES_USER}
       APP_DB_PASSWORD: ${POSTGRES_PASSWORD}
       DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?set DB_MIGRATOR_PASSWORD in .env}
+      DB_MONITOR_PASSWORD: ${DB_MONITOR_PASSWORD:?set DB_MONITOR_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
@@ -40,6 +41,7 @@ services:
       MEDIA_ROOT: /app/media
       DB_ADMIN_PASSWORD: ""       # the app must not hold the other roles' credentials
       DB_MIGRATOR_PASSWORD: ""
+      DB_MONITOR_PASSWORD: ""
     volumes:
       - media:/app/media
     depends_on:
@@ -58,6 +60,7 @@ services:
       POSTGRES_USER: migrator
       POSTGRES_PASSWORD: ${DB_MIGRATOR_PASSWORD}
       DB_ADMIN_PASSWORD: ""
+      DB_MONITOR_PASSWORD: ""
 {%- if use_fastapi %}
     command: ["alembic", "upgrade", "head"]
 {%- else %}
@@ -177,7 +180,7 @@ services:
     profiles: [monitoring]
     restart: unless-stopped
     environment:
-      DATA_SOURCE_NAME: postgresql://${DB_ADMIN_USER}:${DB_ADMIN_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      DATA_SOURCE_NAME: postgresql://monitor:${DB_MONITOR_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
     depends_on:
       db: { condition: service_healthy }
     logging: *logging

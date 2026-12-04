@@ -31,13 +31,19 @@ def _db_ping() -> None:
 
 
 def _migration_state() -> str:
-    """'ok' when the database is at the newest revision, else how it differs."""
+    """'ok' unless a revision shipped with this code is still unapplied."""
     config = Config(str(_ALEMBIC_INI))
     config.set_main_option("script_location", str(_ALEMBIC_INI.parent / "migrations"))
-    heads = set(ScriptDirectory.from_config(config).get_heads())
+    script = ScriptDirectory.from_config(config)
+    heads = set(script.get_heads())
     with engine.connect() as connection:
         current = set(MigrationContext.configure(connection).get_current_heads())
-    return "ok" if current == heads else "pending"
+    if current == heads:
+        return "ok"
+    # A revision this code has never heard of means a newer release migrated the database and
+    # was then rolled back. Migrations are backward compatible (stage 06), so keep serving.
+    known = {revision.revision for revision in script.walk_revisions()}
+    return "ok" if current - known else "pending"
 
 
 {% if multi_tenant -%}

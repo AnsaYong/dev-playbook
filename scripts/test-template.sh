@@ -10,11 +10,13 @@ NAME="pbtest-$FRAMEWORK-mt$MT-kc$KC"
 WORK="$(mktemp -d)"
 APP="$WORK/$NAME"
 export HTTP_PORT="${HTTP_PORT:-18080}"
+REGISTRY_PORT="${REGISTRY_PORT:-15055}"
 
 step() { printf '\n=== [%s] %s\n' "$NAME" "$*"; }
 
 cleanup() {
   status=$?
+  docker rm -f "$NAME-registry" >/dev/null 2>&1 || true
   if [[ -d "$APP" ]]; then
     cd "$APP"
     if (( status != 0 )); then
@@ -41,9 +43,11 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 sed -e 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' \
-    -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" .env.example > .env
+    -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" \
+    -e "s#^REGISTRY=.*#REGISTRY=localhost:$REGISTRY_PORT/pbtest#" .env.example > .env
 set -a; # shellcheck disable=SC1091
 source .env; set +a
+unset APP_TAG # deploy.sh decides the tag, as on a server
 
 dc() { docker compose -f compose.yml "$@"; }
 dcdev() { docker compose -f compose.yml -f compose.dev.yml "$@"; }
@@ -78,6 +82,14 @@ step "app role cannot bypass row-level security"
 [[ "$(app_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")" == "f" ]]
 ! app_sql "CREATE TABLE should_not_exist (id int)" 2>/dev/null
 
+step "metrics exporter connects with a statistics-only role"
+dc --profile monitoring up -d postgres-exporter
+dc exec -T backend curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null \
+  http://postgres-exporter:9187/metrics
+dc exec -T backend curl -fsS http://postgres-exporter:9187/metrics | grep -x "pg_up 1"
+[[ "$(admin_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'monitor'")" == "f" ]]
+dc --profile monitoring rm -sf postgres-exporter >/dev/null
+
 step "cross-tenant isolation on the booted stack"
 # Created by the migrator, exactly as a real migration would.
 dc exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$POSTGRES_DB" <<'SQL'
@@ -91,6 +103,7 @@ CREATE POLICY tenant_isolation ON probe
 SQL
 [[ "$(app_sql "SELECT count(*) FROM probe")" == "0" ]]
 [[ "$(app_sql "SET app.tenant_id = '1'; SELECT string_agg(v, ',') FROM probe" | tail -1)" == "a" ]]
+[[ "$(admin_sql "SELECT has_table_privilege('monitor', 'probe', 'SELECT')")" == "f" ]]
 
 step "backup and restore test"
 scripts/backup.sh
@@ -109,5 +122,69 @@ admin_sql "CREATE TABLE stray (id serial PRIMARY KEY)" >/dev/null
 dc exec -T db bash /docker-entrypoint-initdb.d/10-roles.sh >/dev/null
 [[ "$(admin_sql "SELECT tableowner FROM pg_tables WHERE tablename = 'stray'")" == "migrator" ]]
 app_sql "INSERT INTO stray DEFAULT VALUES" >/dev/null
+
+step "deploy: first release on an empty server"
+dc down -v >/dev/null 2>&1
+docker run -d --name "$NAME-registry" -p "127.0.0.1:$REGISTRY_PORT:5000" registry:2 >/dev/null
+release() { APP_TAG="$1" dc build --quiet backend nginx; APP_TAG="$1" dc push --quiet backend nginx; }
+running_tag() { docker inspect --format '{{.Config.Image}}' "$(dc ps -q backend)" | sed 's/.*://'; }
+expect_live() { # expect_live <tag>
+  [[ "$(running_tag)" == "$1" ]]
+  [[ "$(cat .deploy/current_tag)" == "$1" ]]
+  curl -fsS "http://localhost:$HTTP_PORT/health/ready" >/dev/null
+}
+release v1.0.0
+scripts/deploy.sh v1.0.0
+expect_live v1.0.0
+
+step "deploy: a release that adds a migration"
+if [[ "$FRAMEWORK" == "django" ]]; then
+  mkdir -p backend/core/migrations
+  touch backend/core/migrations/__init__.py
+  cat > backend/core/migrations/0001_release_marker.py <<'EOF'
+from django.db import migrations
+
+
+class Migration(migrations.Migration):
+    dependencies = []
+    operations = [migrations.RunSQL("CREATE TABLE release_marker (id int)")]
+EOF
+  ENTRYPOINT_FILE=backend/config/wsgi.py
+else
+  cat > backend/migrations/versions/0002_release_marker.py <<'EOF'
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.execute("CREATE TABLE release_marker (id int)")
+EOF
+  ENTRYPOINT_FILE=backend/app/main.py
+fi
+release v1.1.0
+scripts/deploy.sh v1.1.0
+expect_live v1.1.0
+[[ "$(cat .deploy/previous_tag)" == "v1.0.0" ]]
+[[ "$(admin_sql "SELECT tableowner FROM pg_tables WHERE tablename = 'release_marker'")" == "migrator" ]]
+
+step "rollback to the previous release, database already migrated"
+scripts/deploy.sh --rollback
+expect_live v1.0.0
+
+step "deploy: a release that crashes is rolled back automatically"
+echo 'raise RuntimeError("broken release")' >> "$ENTRYPOINT_FILE"
+release v1.2.0
+if scripts/deploy.sh v1.2.0; then
+  echo "deploy of a broken release reported success" >&2
+  exit 1
+fi
+expect_live v1.0.0
+
+step "make targets use the deployed tag, not the one in .env"
+[[ "$(printf 'print-tag:\n\t@echo $$APP_TAG\n' | make -s -f Makefile -f - print-tag)" == "v1.0.0" ]]
 
 step "PASSED"

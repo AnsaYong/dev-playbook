@@ -8,7 +8,7 @@ I did.
 **Identity & access**
 - OIDC via Keycloak for client-facing apps; MFA enforced for admin roles.
 - Roles mapped from Keycloak to Django groups and checked in DRF permission classes; in FastAPI, roles are read from the token (`Principal.roles`) and checked in route dependencies you add.
-- Separate DB roles: `app` (no superuser, RLS applies), `migrator` (DDL, bypasses RLS so data migrations see every row), `backup` (read-only). The superuser is for setup only. Created by `db/roles.sh` in the template.
+- Separate DB roles: `app` (no superuser, RLS applies), `migrator` (DDL, bypasses RLS so data migrations see every row), `backup` (read-only), `monitor` (statistics only). The superuser is for setup only. Created by `db/roles.sh` in the template.
 
 **Tenant isolation**
 - Every tenant-scoped table has `tenant_id` + RLS policy using `current_setting('app.tenant_id')`.
