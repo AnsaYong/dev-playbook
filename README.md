@@ -64,8 +64,7 @@ Read these first, in the playbook repo:
 
 Three answers from this step feed straight into the next one:
 
-- Which **backend framework**: Django (the default) or FastAPI? The criteria are in
-  [`stages/02-architecture-design.md`](stages/02-architecture-design.md#choosing-the-backend-framework).
+- Which **backend framework**: Django (the default) or FastAPI? The criteria are in [`stages/02-architecture-design.md`](stages/02-architecture-design.md#choosing-the-backend-framework).
 - Is the system **multi-tenant** (several clients' data in one database)?
 - Do you need **Keycloak** (login for external users)?
 
