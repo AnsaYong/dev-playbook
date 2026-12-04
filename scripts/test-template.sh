@@ -36,6 +36,13 @@ cleanup() {
 trap cleanup EXIT
 
 step "render"
+# An ignored template file exists on this disk but not in a clone, so passing here proves nothing.
+IGNORED="$(git -C "$ROOT" ls-files --others --ignored --exclude-standard -- templates \
+  | grep -vE '(__pycache__|\.DS_Store|\.ruff_cache|\.pytest_cache)' || true)"
+if [[ -n "$IGNORED" ]]; then
+  printf 'template files ignored by git:\n%s\n' "$IGNORED" >&2
+  exit 1
+fi
 # --vcs-ref=HEAD plus a dirty tree means copier renders what is on disk now.
 copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d project_name="$NAME" -d project_slug="$(echo "$NAME" | tr '[:upper:]' '[:lower:]')" \
