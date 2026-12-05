@@ -5,7 +5,8 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 | Script | What it does | Needs |
 |---|---|---|
 | `test-template.sh` | Generates one template variant and proves it works end to end | Docker (running) with Compose, Copier, `curl` |
-| `check-links.py` | Fails if a relative link in a Markdown file points nowhere | Python 3 |
+| `check-links.py` | Documentation checks: fails on a broken relative link, then runs `check-glossary.py` | Python 3, Git |
+| `check-glossary.py` | Fails if a Markdown file uses an abbreviation that `GLOSSARY.md` does not define | Python 3, Git |
 | `build-docs.sh` | Builds the Word and PDF editions | `pandoc` (PDF also needs LibreOffice or XeLaTeX) |
 
 ## Where the tests live
@@ -13,7 +14,7 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 | Tests | Location | What they cover |
 |---|---|---|
 | Template end-to-end | `scripts/test-template.sh` | A generated project as a whole |
-| Documentation | `scripts/check-links.py` | Links between playbook files |
+| Documentation | `scripts/check-links.py` | Links between playbook files, and abbreviations against the glossary |
 | Backend tests | the `tests/` folder of each backend in `templates/project/template/` | Health endpoints, authentication, tenant isolation. **Every generated project gets these** |
 | CI | `.github/workflows/template.yml` | Runs the above for all variants |
 
@@ -28,6 +29,15 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 
 CI runs on every pull request, on every push to `main`, and every Monday to catch upstream
 releases that break the template.
+
+## The glossary check
+
+It reads prose only: code blocks and `inline code` are skipped. It detects words written in
+capitals and digits (RLS, E2E), not mixed-case ones such as SaaS or vCPU, and it does not
+check that a term is spelled out at first use.
+
+When it fails, add the term to `GLOSSARY.md`. Only if the word is not an abbreviation (a file
+name, emphasis, a placeholder) add it to `NOT_ABBREVIATIONS` in the script.
 
 ## Running the template test
 

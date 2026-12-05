@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail if a relative link in a Markdown file points nowhere."""
+"""Documentation checks: relative links must resolve, abbreviations must be in GLOSSARY.md."""
 
 import re
+import runpy
 import sys
 from pathlib import Path
 
@@ -21,4 +22,6 @@ for page in ROOT.rglob("*.md"):
             broken.append(f"{page.relative_to(ROOT)}: {target}")
 
 print("\n".join(broken) or "all links resolve")
-sys.exit(1 if broken else 0)
+# check-glossary.py can also be run on its own; running it here keeps one command for docs.
+glossary = runpy.run_path(str(ROOT / "scripts" / "check-glossary.py"))["main"]()
+sys.exit(1 if broken or glossary else 0)
