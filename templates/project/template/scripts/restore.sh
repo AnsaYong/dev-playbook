@@ -13,8 +13,11 @@ log "stopping app"
 dc stop backend nginx || true
 
 log "restoring $DUMP"
-dc exec -T db pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner \
-  --exit-on-error < "$DUMP"
+dc exec -T db pg_restore -U "$DB_ADMIN_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner \
+  --no-privileges --exit-on-error < "$DUMP"
+
+log "restoring ownership and grants"
+dc exec -T db bash /docker-entrypoint-initdb.d/10-roles.sh
 
 log "starting app"
 dc up -d

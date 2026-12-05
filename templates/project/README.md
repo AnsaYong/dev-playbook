@@ -38,8 +38,11 @@ Both backends must honour this contract, because the shared files depend on it:
 - `dev` and `prod` Docker targets; the app listens on port 8000.
 - `/health/live` and `/health/ready` (JSON, 503 when not ready), `/metrics`, API under `/api/v1/`, docs under `/api/docs`.
 - Configuration from environment variables; the database from the `POSTGRES_*` variables.
-- A migrate command (`manage.py migrate` or `alembic upgrade head`) and a migrations table
-  (`django_migrations` or `alembic_version`), used by `deploy.sh`, `make migrate` and `restore-test.sh`.
+- A migrate command (`manage.py migrate` or `alembic upgrade head`), wrapped by the one-off
+  `migrate` service, and a migrations table (`django_migrations` or `alembic_version`) used by
+  `restore-test.sh`.
+- The app connects as a restricted database role (`db/roles.sh`); with multi-tenancy,
+  `/health/ready` returns 503 if that role can bypass row-level security.
 - `requirements.txt` and `requirements-dev.txt` with `pytest`, `ruff` and `pip-audit`.
 
 Shared files that differ by framework are `.jinja` files with an `{% if use_fastapi %}` branch:
@@ -78,9 +81,8 @@ Each item implements a stage, so changing a stage default usually means changing
 ## Changing the template
 
 1. Edit the file under `template/` (or `copier.yml`).
-2. Generate a throwaway project **for each framework** from your working copy (`copier copy --trust
-   --defaults -d backend_framework=fastapi <template> <dir>`, then again with `django`), and run
-   `make dev` and `make test` in each. A change to a shared file must work for both.
+2. Run `scripts/test-template.sh <django|fastapi> <multi_tenant> <use_keycloak>` for the variants
+   you touched (needs Docker). CI runs all eight on every pull request.
 3. Update the matching stage file, ADR or register in the same commit.
 4. Commit. Existing projects pick it up with `copier update`.
 

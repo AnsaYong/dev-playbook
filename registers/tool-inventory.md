@@ -50,3 +50,21 @@ Delete rows for tools no longer used; history lives in git.
 | uv | pip | much faster installs, lockfiles |
 | Procrastinate | Celery + Redis | Postgres-backed task queue, one less service |
 | Loki | grep on Docker logs | central log search |
+
+### Managed-stack categories (see ADR-0007, Proposed)
+
+Categories the playbook has no default for. They are only for my own products that meet the
+ADR-0007 gate conditions. Pick the vendor per product, trial it, then move the row to the main
+table with the ADR number. Vendor and price are deliberately blank: decide them when a
+product needs the category, and record the exit path.
+
+| Category | Fills gap for | Selection checks (before adopting) |
+|---|---|---|
+| Transactional email | Sign-up, reset and notification mail (no entry today) | SPF/DKIM/DMARC supported; bounce and complaint handling; SMTP fallback |
+| Product analytics | Usage and funnel data (no entry today) | Self-host option; consent handling; no PII in events |
+| Payments | Billing for paid products (no entry today) | Hosted checkout so card data never touches my servers; webhook signature verification; tax handling |
+| DNS + CDN | Domains, DDoS protection (certbot covers certs only) | Export of zone records; API for automation |
+| Hosted auth (OIDC) | Alternative to Keycloak (ADR-0003) for public products | Standard OIDC so it can be swapped; user export with password hashes |
+| Managed Postgres | Alternative to Postgres on the VM | Point-in-time recovery; dump access; region; RLS supported (ADR-0002) |
+| Serverless Redis / queue | Alternative to Celery + Redis on the VM | Standard Redis protocol; no per-request pricing surprises |
+| Frontend / container hosting | Alternative to Nginx + Compose on a VM | Preview deploys; rollback; logs export; no hard pause on inactivity |

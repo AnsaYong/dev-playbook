@@ -2,13 +2,21 @@
 SHELL := /bin/bash
 DC := docker compose -f compose.yml
 DCDEV := docker compose -f compose.yml -f compose.dev.yml
+export HOST_UID := $(shell id -u)
+export HOST_GID := $(shell id -g)
 
-.PHONY: help dev up down logs monitoring test lint migrate shell backup restore-test deploy rollback audit
+# On a deployed server, act on the release that is running, not APP_TAG from .env.
+ifneq (,$(wildcard .deploy/current_tag))
+export APP_TAG := $(shell cat .deploy/current_tag)
+endif
+
+.PHONY: help dev up down logs monitoring test lint migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
 dev: ## Local dev stack with hot reload
+	$(DCDEV) run --rm --build migrate
 	$(DCDEV) up --build
 
 up: ## Production-like stack
@@ -24,7 +32,7 @@ monitoring: ## Start Prometheus, Grafana, exporters
 	$(DC) --profile monitoring up -d
 
 test: ## Backend tests with coverage (uses the dev db container)
-	$(DCDEV) run --rm backend pytest --cov --cov-report=term-missing
+	$(DCDEV) run --rm test
 
 lint: ## Linters
 	$(DCDEV) run --rm --no-deps backend ruff check .
@@ -35,16 +43,20 @@ audit: ## Dependency vulnerability scan
 
 migrate: ## Apply migrations
 {%- if use_fastapi %}
-	$(DC) run --rm backend alembic upgrade head
+	$(DC) run --rm migrate
 
 shell: ## Python shell with the database session available
 	$(DC) run --rm backend python -i -c "from app.db import SessionLocal, engine"
 {%- else %}
-	$(DC) run --rm backend python manage.py migrate
+	$(DC) run --rm migrate
 
 shell: ## Django shell
 	$(DC) run --rm backend python manage.py shell
 {%- endif %}
+
+db-roles: ## Create or repair the database roles (for example after a restore)
+	$(DC) up -d --wait db
+	$(DC) exec -T db bash /docker-entrypoint-initdb.d/10-roles.sh
 
 backup: ## Dump databases and media to ./backups
 	scripts/backup.sh

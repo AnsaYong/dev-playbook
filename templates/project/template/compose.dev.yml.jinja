@@ -1,18 +1,25 @@
 # Local development overrides: `make dev`
+
+# These containers write into the mounted source (caches, coverage, generated migrations), so on
+# Linux they must run as you. The Makefile sets HOST_UID and HOST_GID.
+x-as-host-user: &as-host-user "${HOST_UID:-10001}:${HOST_GID:-10001}"
+
 services:
   db:
     ports: ["127.0.0.1:5432:5432"]
 
   backend:
+    user: *as-host-user
     build: { context: ./backend, target: dev }
-    image: local/dev-backend
+    image: local/{{ project_slug }}-dev-backend
     environment:
+      HOME: /tmp
 {%- if use_fastapi %}
       APP_DEBUG: "true"
-    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 {%- else %}
       DJANGO_DEBUG: "true"
-    command: ["sh", "-c", "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
 {%- endif %}
     volumes:
       - ./backend:/app
@@ -21,6 +28,42 @@ services:
       test: ["CMD", "curl", "-fsS", "http://localhost:8000/health/live"]
       interval: 10s
       retries: 10
+
+  migrate:
+    user: *as-host-user
+    build: { context: ./backend, target: dev }
+    image: local/{{ project_slug }}-dev-backend
+    environment:
+      HOME: /tmp
+{%- if use_fastapi %}
+      APP_DEBUG: "true"
+{%- else %}
+      DJANGO_DEBUG: "true"
+{%- endif %}
+    volumes:
+      - ./backend:/app
+
+  # Tests create and drop their own database and roles, so they need the superuser.
+  test:
+    user: *as-host-user
+    build: { context: ./backend, target: dev }
+    image: local/{{ project_slug }}-dev-backend
+    profiles: [tools]
+    env_file: .env
+    environment:
+      HOME: /tmp
+      POSTGRES_USER: ${DB_ADMIN_USER}
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
+{%- if use_fastapi %}
+      APP_DEBUG: "true"
+{%- else %}
+      DJANGO_DEBUG: "true"
+{%- endif %}
+    command: ["pytest", "--cov", "--cov-report=term-missing"]
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db: { condition: service_healthy }
 
   frontend:
     image: node:22-alpine

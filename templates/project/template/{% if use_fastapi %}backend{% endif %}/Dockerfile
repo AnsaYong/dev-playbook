@@ -19,7 +19,7 @@ FROM base AS prod
 COPY --chown=app:app . .
 USER app
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=180s \
   CMD curl -fsS http://localhost:8000/health/live || exit 1
 # --forwarded-allow-ips='*' is safe here: only nginx on the Compose network can reach port 8000.
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${WEB_CONCURRENCY:-3} --proxy-headers --forwarded-allow-ips='*' --no-server-header"]

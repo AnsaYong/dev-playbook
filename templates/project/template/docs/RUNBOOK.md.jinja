@@ -26,6 +26,7 @@ Written so that someone who isn't me can operate and recover this system.
 | Deploy | `make deploy TAG=vX.Y.Z` |
 | Roll back | `make rollback` |
 | Manual backup | `make backup` |
+| Repair database roles and grants | `make db-roles` |
 | Test restore | `make restore-test` |
 
 ## Scheduled jobs (root or deploy-user crontab)
@@ -40,7 +41,7 @@ Written so that someone who isn't me can operate and recover this system.
 | Symptom | First checks | Likely fix |
 |---|---|---|
 | Site down (uptime alert) | `docker compose ps`; `curl -i localhost:${HTTP_PORT}/health/ready` | restart failed service; check disk `df -h` |
-| 503 from /health/ready | `checks` field in response | DB down → `docker compose logs db`; pending migrations → `make migrate` |
+| 503 from /health/ready | `checks` field in response | DB down → `docker compose logs db`; pending migrations → `make migrate`; `rls: unsafe database role` → `POSTGRES_USER` in `.env` is a superuser, see `make db-roles` |
 | Disk full | `docker system df`; `du -sh backups` | prune old images `docker image prune -a --filter until=720h`; move backups |
 | Bad deploy | Grafana error rate; `.deploy/history.log` | `make rollback` |
 | Data corruption / accidental delete | identify time of damage | restore latest good dump to a **staging** DB first, then decide |

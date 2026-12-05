@@ -1,0 +1,34 @@
+name: Template
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1" # catch upstream releases breaking the template
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-links.py
+      - run: diff registers/project-readiness.md templates/project/template/docs/READINESS.md
+
+  variant:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [django, fastapi]
+        multi_tenant: ["true", "false"]
+        keycloak: ["true", "false"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "copier>=9,<10"
+      - run: scripts/test-template.sh ${{ matrix.framework }} ${{ matrix.multi_tenant }} ${{ matrix.keycloak }}

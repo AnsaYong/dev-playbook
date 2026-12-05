@@ -1,7 +1,8 @@
 # secrets & local state
 .env
 .env.*
-!.env.example
+# also matches .env.example.jinja, the source of this file in the playbook repo
+!.env.example*
 .deploy/
 .metrics/
 backups/

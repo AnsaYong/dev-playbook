@@ -9,7 +9,7 @@ CURRENT="$(cat "$DEPLOY_DIR/current_tag" 2>/dev/null || echo none)"
 if [[ "${1:-}" == "--rollback" ]]; then
   TARGET="$(cat "$DEPLOY_DIR/previous_tag" 2>/dev/null || true)"
   [[ -n "$TARGET" ]] || { log "no previous tag recorded"; exit 1; }
-  SKIP_BACKUP=1
+  ROLLBACK=1
 else
   TARGET="${1:?usage: scripts/deploy.sh <tag> | --rollback}"
 fi
@@ -24,33 +24,40 @@ wait_healthy() {
 
 start_tag() {
   export APP_TAG="$1"
-  dc pull backend nginx
-  dc up -d --remove-orphans
+  # Chained with &&: callers test the result, and `set -e` is off inside an `if`.
+  dc pull backend nginx && dc up -d --remove-orphans
 }
 
 log "deploying $TARGET (current: $CURRENT)"
 
-if [[ -z "${SKIP_BACKUP:-}" ]]; then
+if [[ -z "${ROLLBACK:-}" ]]; then
+  # On a new server nothing is running yet, and the backup needs the database.
+  dc up -d --wait db{% if use_keycloak %} keycloak-db{% endif %}
   log "pre-deploy backup"
   "$(dirname "$0")/backup.sh"
 fi
 
 export APP_TAG="$TARGET"
 dc pull backend nginx
-log "running migrations"
-{% if use_fastapi %}dc run --rm backend alembic upgrade head{% else %}dc run --rm backend python manage.py migrate --noinput{% endif %}
-start_tag "$TARGET"
+# A rollback never migrates: the older code does not know the newer revisions.
+if [[ -z "${ROLLBACK:-}" ]]; then
+  log "running migrations"
+  dc run --rm migrate
+fi
 
-if wait_healthy; then
+if start_tag "$TARGET" && wait_healthy; then
   [[ "$CURRENT" != "none" && "$CURRENT" != "$TARGET" ]] && echo "$CURRENT" > "$DEPLOY_DIR/previous_tag"
   echo "$TARGET" > "$DEPLOY_DIR/current_tag"
   echo "$(date -Iseconds) deployed $TARGET (from $CURRENT)" >> "$DEPLOY_DIR/history.log"
   log "deploy OK: $TARGET"
 else
-  log "health check FAILED for $TARGET — rolling back to $CURRENT"
+  log "start or health check FAILED for $TARGET — rolling back to $CURRENT"
   if [[ "$CURRENT" != "none" ]]; then
-    start_tag "$CURRENT"
-    wait_healthy && log "rollback OK" || log "ROLLBACK ALSO UNHEALTHY — manual intervention needed"
+    if start_tag "$CURRENT" && wait_healthy; then
+      log "rollback OK"
+    else
+      log "ROLLBACK ALSO UNHEALTHY — manual intervention needed"
+    fi
   fi
   echo "$(date -Iseconds) FAILED $TARGET, rolled back to $CURRENT" >> "$DEPLOY_DIR/history.log"
   log "note: migrations are not reversed automatically — they must be backward compatible"

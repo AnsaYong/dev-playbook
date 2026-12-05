@@ -22,7 +22,7 @@ dump_db() {  # dump_db <service> <db> <user> <outfile>
   mv "$4.partial" "$4"
 }
 
-dump_db db "$POSTGRES_DB" "$POSTGRES_USER" "$BACKUP_DIR/app-$STAMP.dump"
+dump_db db "$POSTGRES_DB" backup "$BACKUP_DIR/app-$STAMP.dump"
 {%- if use_keycloak %}
 dump_db keycloak-db keycloak keycloak "$BACKUP_DIR/keycloak-$STAMP.dump"
 {%- endif %}
@@ -48,5 +48,5 @@ write_metric backup \
   "backup_last_run_timestamp_seconds $(date +%s)" \
   "backup_last_success_timestamp_seconds $(date +%s)" \
   "backup_success 1" \
-  "backup_size_bytes $(stat -c %s "$BACKUP_DIR/app-$STAMP.dump")"
+  "backup_size_bytes $(wc -c < "$BACKUP_DIR/app-$STAMP.dump" | tr -d ' ')"
 log "backup complete: app-$STAMP.dump"

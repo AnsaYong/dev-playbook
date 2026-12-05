@@ -24,7 +24,7 @@ The repo has two halves: **guidance** you read, and a **template** you generate 
 | [`templates/project/`](templates/project/) | A [Copier](https://copier.readthedocs.io) template that generates a ready-to-run project | Once, at project start |
 | [`adr/`](adr/) | Architecture Decision Records: why each default was chosen | You want the reasoning, or want to change a default |
 | [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, retro template | Go-live, after incidents, at project end |
-| [`scripts/`](scripts/) | `build-docs.sh`, which builds the Word/PDF edition | You need an offline copy |
+| [`scripts/`](scripts/) | Template tests, link check and the Word/PDF build. [How and when to test](scripts/README.md) | You changed the playbook, or need an offline copy |
 
 Each folder has its own README with more detail. Unfamiliar abbreviation? See the [Glossary](GLOSSARY.md).
 
@@ -64,8 +64,7 @@ Read these first, in the playbook repo:
 
 Three answers from this step feed straight into the next one:
 
-- Which **backend framework**: Django (the default) or FastAPI? The criteria are in
-  [`stages/02-architecture-design.md`](stages/02-architecture-design.md#choosing-the-backend-framework).
+- Which **backend framework**: Django (the default) or FastAPI? The criteria are in [`stages/02-architecture-design.md`](stages/02-architecture-design.md#choosing-the-backend-framework).
 - Is the system **multi-tenant** (several clients' data in one database)?
 - Do you need **Keycloak** (login for external users)?
 
@@ -83,7 +82,7 @@ Copier asks for the project name, slug, description, author, GitHub owner, produ
 
 ```bash
 cd ~/code/my-new-project
-cp .env.example .env     # then replace every CHANGE_ME value
+cp .env.example .env     # then replace every CHANGE_ME value (four database passwords)
 git init && git add -A && git commit -m "chore: scaffold from dev-playbook"
 make dev                 # app up with hot reload; in another terminal: make test
 ```

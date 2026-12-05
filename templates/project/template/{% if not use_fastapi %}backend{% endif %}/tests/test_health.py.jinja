@@ -11,11 +11,28 @@ def test_live_returns_ok(client):
     assert response.json()["status"] == "ok"
 
 
+{% if multi_tenant -%}
+@pytest.mark.django_db
+def test_ready_ok_when_db_up_and_migrated(client):
+    # Tests connect as a superuser; the real role is checked in test_tenancy.py and at runtime.
+    with mock.patch("core.views._rls_state", return_value="ok"):
+        response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json()["checks"] == {"database": "ok", "migrations": "ok", "rls": "ok"}
+
+
+@pytest.mark.django_db
+def test_ready_503_when_role_can_bypass_rls(client):
+    response = client.get("/health/ready")  # the test role is a superuser
+    assert response.status_code == 503
+    assert response.json()["checks"]["rls"] == "unsafe database role"
+{%- else -%}
 @pytest.mark.django_db
 def test_ready_ok_when_db_up_and_migrated(client):
     response = client.get("/health/ready")
     assert response.status_code == 200
     assert response.json()["checks"] == {"database": "ok", "migrations": "ok"}
+{%- endif %}
 
 
 @pytest.mark.django_db

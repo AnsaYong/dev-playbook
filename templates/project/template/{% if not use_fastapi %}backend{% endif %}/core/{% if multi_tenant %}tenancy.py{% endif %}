@@ -30,6 +30,13 @@ def resolve_tenant_id(request) -> str:
     return "" if tenant_id is None else str(tenant_id)
 
 
+def role_can_bypass_rls() -> bool:
+    """True if the current database role ignores row-level security (superuser or BYPASSRLS)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
+        return bool(cursor.fetchone()[0])
+
+
 def set_tenant(tenant_id: str) -> None:
     if connection.vendor != "postgresql":
         return
