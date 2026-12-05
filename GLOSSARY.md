@@ -5,6 +5,8 @@ grouped by topic. "Where" points to the main place it is used.
 
 When you add a new abbreviation anywhere in the playbook, add it here in the same commit,
 and spell it out at its first use in the file, e.g. "Recovery Time Objective (RTO)".
+CI fails if a Markdown file uses a capitalised abbreviation that is missing here
+(`scripts/check-glossary.py`).
 
 ## Planning, process & documentation
 
@@ -22,6 +24,11 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | LTS | Long-Term Support | Release maintained with security fixes for years (Ubuntu 24.04 LTS, Django LTS) | 07, 12 |
 | IT | Information Technology | The client's internal IT department | 10, runbook |
 | ML | Machine Learning | Model-training or heavy numeric workloads, run as a separate worker service rather than inside the web app | 02 |
+| UX | User Experience | How easy and clear the product is to use; wireframes come before build | roadmap |
+| WCAG | Web Content Accessibility Guidelines | Accessibility standard; levels A, AA and AAA | roadmap |
+| AA | (WCAG conformance level) | The middle level, and the usual legal and contractual target | roadmap |
+| PII | Personally Identifiable Information | Data that identifies a person; keep it out of analytics events | tool inventory |
+| DPA | Data Processing Agreement | Contract with a vendor that processes personal data for you | ADR-0007 |
 
 ## Resilience & operations
 
@@ -53,9 +60,10 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | JSON | JavaScript Object Notation | Text data format used by the API and logs | 09, settings |
 | DB | Database | — | everywhere |
 | DDL | Data Definition Language | SQL that changes structure (`CREATE TABLE`, `ALTER`); run by the migrator role | 08 |
+| SQL | Structured Query Language | The language used to query and change PostgreSQL | ADR-0007, `db/roles.sh` |
 | ERD | Entity-Relationship Diagram | Diagram of tables and their relationships | 02 |
 | RLS | Row-Level Security | PostgreSQL feature that filters rows per session; enforces tenant isolation | 02, 05, 08, ADR-0002 |
-| BYPASSRLS | (PostgreSQL role attribute) | Lets a role ignore RLS. The app role must **not** have it | `tenancy.py` |
+| BYPASSRLS | (PostgreSQL role attribute) | Lets a role ignore RLS. The app role must **not** have it | `tenancy.py`, `db/roles.sh` |
 | DSN | Data Source Name | Connection string, e.g. for Sentry or Postgres | 09, compose |
 | CSV | Comma-Separated Values | Plain tabular export format | template README |
 | ID | Identifier | — | — |
@@ -78,12 +86,16 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | JWKS | JSON Web Key Set | Public keys published by Keycloak to verify JWT signatures | `oidc.py`, `security.py` |
 | RS256 | RSA signature with SHA-256 | The JWT signing algorithm accepted | `oidc.py`, `security.py` |
 | PKCE | Proof Key for Code Exchange | OAuth extension that makes browser/SPA logins safe without a client secret | ADR-0001, ADR-0003 |
-| PAT | Personal Access Token | GitHub token used instead of a password for HTTPS git | git cheat sheet |
-| SSH | Secure Shell | Encrypted remote login; also an alternative to PATs for git | 07, runbook |
+| STRIDE | Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege | Checklist of threat types used in threat modelling | roadmap |
+| SSH | Secure Shell | Encrypted remote login, also usable for git | 07, runbook |
 | CVE | Common Vulnerabilities and Exposures | Public ID for a known security flaw (e.g. CVE-2024-1234) | 06, 08 |
 | OWASP | Open Worldwide Application Security Project | Security community; publishes ZAP and the Top 10 web risks | 08 |
 | ZAP | Zed Attack Proxy | OWASP's free web-app security scanner; baseline scan before go-live | 08 |
 | SHA | Secure Hash Algorithm | Here usually the **git commit SHA**: the commit's unique hash, used to tag images | 04, 06 |
+| IAM | Identity and Access Management | Who can do what on a cloud account | ADR-0007 |
+| SPF | Sender Policy Framework | DNS record listing the servers allowed to send your domain’s mail | ADR-0007, tool inventory |
+| DKIM | DomainKeys Identified Mail | Signature proving a message really came from your domain | ADR-0007, tool inventory |
+| DMARC | Domain-based Message Authentication, Reporting and Conformance | DNS policy telling receivers what to do when SPF or DKIM fail | ADR-0007, tool inventory |
 
 ## Infrastructure & hosting
 
@@ -98,6 +110,9 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | IP | Internet Protocol (address) | Network address of the host | 07, 10 |
 | URL | Uniform Resource Locator | A web address, e.g. `https://app.example.co.za/health/ready` | 07, runbook |
 | DNS | Domain Name System | Maps hostnames to IP addresses; updated after a DR move | 10 |
+| CDN | Content Delivery Network | Servers near users that cache and deliver content | ADR-0007, tool inventory |
+| TCP | Transmission Control Protocol | Network connection, as opposed to a local socket inside a container | `restore-test.sh` |
+| SMTP | Simple Mail Transfer Protocol | Standard protocol for sending email | ADR-0007, tool inventory |
 | NAS | Network-Attached Storage | File server on the client network; possible backup target | 10 |
 | S3 | Simple Storage Service (Amazon) | Object storage; "S3-compatible" = any storage speaking that API | 10 |
 | B2 | Backblaze B2 | Low-cost S3-compatible storage for off-site backups | 10 |
@@ -105,7 +120,7 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | PaaS | Platform as a Service | Hosted app platform (Render, Fly, Railway) | ADR-0004 |
 | k8s | Kubernetes ("k" + 8 letters + "s") | Container orchestrator for multi-node clusters; not the default | 07, ADR-0004 |
 | k3s | (lightweight Kubernetes) | Small Kubernetes distribution | ADR-0004 |
-| WSL | Windows Subsystem for Linux | Run Linux tools on Windows | git cheat sheet |
+| WSL | Windows Subsystem for Linux | Run Linux tools on Windows | `build-docs.sh` |
 
 ## Build, CI/CD & tooling
 
@@ -117,6 +132,7 @@ and spell it out at its first use in the file, e.g. "Recovery Time Objective (RT
 | ELK | Elasticsearch, Logstash, Kibana | Heavy log-search stack; rejected in favour of Loki-if-needed | ADR-0005 |
 | PDF | Portable Document Format | — | `build-docs.sh` |
 | UTF-8 | Unicode Transformation Format, 8-bit | Standard text encoding | `.editorconfig` |
+| VS Code | Visual Studio Code | The default editor | 03 |
 | DC / DCDEV | (Makefile variables) | Shorthand for `docker compose -f compose.yml` and the same plus `compose.dev.yml` | template Makefile |
 | LR / TB | Left-to-Right / Top-to-Bottom | Mermaid diagram directions | `ARCHITECTURE.md` |
 | YYYY-MM-DD, HH:MM | (date/time formats) | ISO 8601 date and 24-hour time placeholders | ADR template, incident log |
