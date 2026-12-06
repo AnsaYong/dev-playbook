@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e changelog migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e changelog tls-init migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -44,12 +44,20 @@ lint: ## Linters (backend and frontend)
 	$(DCDEV) run --rm --no-deps frontend sh -c "$(NPM_INSTALL) && npm run lint && npm run format:check"
 
 e2e: ## Browser smoke test against the production-like stack (builds and starts it)
+{%- if use_tls %}
+	scripts/tls-init.sh dummy
+{%- endif %}
 	$(DC) up -d --build --wait backend nginx
 	$(DC) run --rm e2e
 
 changelog: ## Rebuild CHANGELOG.md from commits; before a release: make changelog TAG=v1.2.0
 	docker run --rm -v "$$PWD:/app" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
 	  orhunp/git-cliff:2.7.0 --output CHANGELOG.md $(if $(TAG),--tag $(TAG))
+
+{%- if use_tls %}
+tls-init: ## Certificates: make tls-init STEP=dummy (before first deploy), then STEP=issue EMAIL=you@example.com
+	scripts/tls-init.sh $(STEP) $(EMAIL)
+{%- endif %}
 
 audit: ## Dependency vulnerability scan
 	$(DCDEV) run --rm --no-deps backend pip-audit -r requirements.txt

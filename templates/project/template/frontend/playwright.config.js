@@ -5,5 +5,6 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "/tmp/playwright-results",
   reporter: "list",
-  use: { baseURL: process.env.BASE_URL || "http://localhost:8080" },
+  // The temporary certificate (scripts/tls-init.sh dummy) is self-signed.
+  use: { baseURL: process.env.BASE_URL || "http://localhost:8080", ignoreHTTPSErrors: true },
 });

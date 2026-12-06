@@ -44,7 +44,7 @@ name, emphasis, a placeholder) add it to `NOT_ABBREVIATIONS` in the script.
 From the playbook repo, with Docker running:
 
 ```bash
-scripts/test-template.sh <django|fastapi> <multi-tenant: true|false> <keycloak: true|false>
+scripts/test-template.sh <django|fastapi> <multi-tenant: true|false> <keycloak: true|false> [tls: true|false]
 
 # example: Django, multi-tenant, without Keycloak
 scripts/test-template.sh django true false
@@ -102,7 +102,9 @@ After a `KEEP=1` run, remove the stack from the printed folder with
 
 - `make dev` and the React development server.
 - Logging in through a real Keycloak.
-- Prometheus, Grafana, node-exporter and alerts (only the Postgres exporter is started).
+- Alerts actually firing and reaching you, and real certificate issuance and renewal (they need
+  a public domain).
+- node-exporter on macOS: Docker Desktop cannot mount the host root. Linux and CI run it.
 - TLS.
 
 ## Testing inside a generated project

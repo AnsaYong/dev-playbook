@@ -1,0 +1,8 @@
+# Only the certificate matters, not whether the name matches: nginx is probed by its internal name.
+modules:
+  tls:
+    prober: tcp
+    tcp:
+      tls: true
+      tls_config:
+        insecure_skip_verify: true

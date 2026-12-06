@@ -61,6 +61,7 @@ blocks, so keep that when editing it.
 | `backend_framework` | `django` (default) or `fastapi`; picks the `backend/` folder and the framework-specific branches in shared files |
 | `multi_tenant` | Adds the row-level-security tenancy hook (Django middleware or FastAPI session hook) and its tests |
 | `use_keycloak` | Adds Keycloak services, JWT auth code (`oidc.py` or `security.py`) and realm-export folder |
+| `use_tls` | Nginx serves HTTPS with Let's Encrypt certificates (certbot service, renewal, `scripts/tls-init.sh`, expiry alert). Choose no when TLS is handled in front of the project |
 
 ## What a generated project contains
 

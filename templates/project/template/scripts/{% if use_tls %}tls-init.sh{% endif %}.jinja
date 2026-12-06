@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Certificates for {{ domain }} (stage 07). Run on the server, in two steps:
+#
+#   1. scripts/tls-init.sh dummy
+#        A temporary self-signed certificate, so nginx can start. Run it BEFORE the first deploy.
+#   2. scripts/tls-init.sh issue <email> [--staging]
+#        The real Let's Encrypt certificate. Run it AFTER the first deploy, once DNS for
+#        {{ domain }} points at this server and ports 80 and 443 are open.
+#        Real certificates are rate limited: try --staging first (browsers will not trust that one).
+#
+# Renewal is automatic afterwards: the certbot service checks twice a day, nginx reloads every 6 hours.
+source "$(dirname "$0")/lib.sh"
+
+DOMAIN="{{ domain }}"
+CERT_DIR="/etc/letsencrypt/live/$DOMAIN"
+
+certbot_sh() { dc run --rm --no-deps --entrypoint sh certbot -c "$1"; }
+
+self_signed() {
+  certbot_sh "mkdir -p $CERT_DIR && [ -e $CERT_DIR/fullchain.pem ] || openssl req -x509 -nodes -newkey rsa:2048 -days 7 \
+    -keyout $CERT_DIR/privkey.pem -out $CERT_DIR/fullchain.pem -subj /CN=$DOMAIN"
+}
+
+case "${1:-}" in
+  dummy)
+    self_signed
+    log "temporary certificate ready: deploy, then run: scripts/tls-init.sh issue <email>"
+    ;;
+  issue)
+    EMAIL="${2:?usage: scripts/tls-init.sh issue <email> [--staging]}"
+    STAGING_FLAG=""
+    [[ "${3:-}" == "--staging" ]] && STAGING_FLAG="--staging"
+    if certbot_sh "[ -L $CERT_DIR/fullchain.pem ]"; then
+      log "a Let's Encrypt certificate for $DOMAIN already exists; certbot renews it"
+      exit 0
+    fi
+    [[ -n "$(dc ps -q --status running nginx)" ]] \
+      || { log "nginx is not running: run scripts/tls-init.sh dummy, deploy, then try again"; exit 1; }
+    log "requesting a certificate from Let's Encrypt${STAGING_FLAG:+ (staging)}"
+    # The temporary files must go first: certbot keeps its own copy of the certificate in archive/.
+    certbot_sh "rm -rf /etc/letsencrypt/live/$DOMAIN /etc/letsencrypt/archive/$DOMAIN /etc/letsencrypt/renewal/$DOMAIN.conf"
+    if ! dc run --rm --no-deps --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
+      -d "$DOMAIN" --email "$EMAIL" --agree-tos --no-eff-email --non-interactive $STAGING_FLAG; then
+      log "the request failed (is DNS for $DOMAIN pointing here, and port 80 open?); restoring the temporary certificate so nginx can restart"
+      self_signed
+      exit 1
+    fi
+    dc exec -T nginx nginx -s reload
+    log "done: https://$DOMAIN"
+    ;;
+  *)
+    echo "usage: scripts/tls-init.sh dummy | issue <email> [--staging]" >&2
+    exit 2
+    ;;
+esac

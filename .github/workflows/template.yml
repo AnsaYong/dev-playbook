@@ -26,12 +26,18 @@ jobs:
         framework: [django, fastapi]
         multi_tenant: ["true", "false"]
         keycloak: ["true", "false"]
+        tls: ["false"]
+        include:
+          # Same app with HTTPS in Nginx and certificate renewal. One variant is enough: the
+          # TLS files do not depend on the backend, tenancy or Keycloak. (It differs from the
+          # matrix in `tls`, so it is added as a ninth job instead of changing one.)
+          - { framework: django, multi_tenant: "true", keycloak: "false", tls: "true" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install "copier>=9,<10"
-      - run: scripts/test-template.sh ${{ matrix.framework }} ${{ matrix.multi_tenant }} ${{ matrix.keycloak }}
+      - run: scripts/test-template.sh ${{ matrix.framework }} ${{ matrix.multi_tenant }} ${{ matrix.keycloak }} ${{ matrix.tls }}
         env:
           # The browser test needs a large image; the frontend is the same in every variant, so
           # two variants (one per backend) are enough.

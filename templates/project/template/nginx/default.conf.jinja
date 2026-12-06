@@ -1,5 +1,10 @@
-# TLS: terminate here with certbot certs (public) or the client's CA cert (internal),
-# or in front of this container. Then set {% if use_fastapi %}APP_SECURE_SSL{% else %}DJANGO_SECURE_SSL{% endif %}=true.
+{%- if use_tls %}
+# TLS terminates here. Certificates come from Let's Encrypt via the certbot service, which
+# also renews them (`make tls-init` for the first one).
+{%- else %}
+# TLS: not terminated here. Terminate it in front of this container, or re-generate the
+# project with TLS enabled (copier question use_tls). Then set {% if use_fastapi %}APP_SECURE_SSL{% else %}DJANGO_SECURE_SSL{% endif %}=true.
+{%- endif %}
 
 limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
@@ -14,65 +19,41 @@ upstream keycloak {
 }
 {%- endif %}
 
+{%- if use_tls %}
+# Port 80: certificate challenges, health checks, and a redirect for everything else.
 server {
     listen 80;
     server_name {{ domain }} localhost _;
     server_tokens off;
-    client_max_body_size 50m;
 
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "DENY" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
-    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" always;
-    # Enable once TLS is in place:
-    # add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-
+    location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; }
     location = /nginx-health { access_log off; return 200 "ok\n"; }
-
-    # Metrics are for Prometheus on the internal network only.
-    location = /metrics { deny all; }
-
-{%- if not use_fastapi %}
-    location /admin/login/ {
-        limit_req zone=login burst=5 nodelay;
+    location /health/ {
         proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_pass http://backend;
     }
-{%- endif %}
-
-    location ~ ^/({% if use_fastapi %}api|health{% else %}api|admin|health{% endif %})/? {
-        limit_req zone=api burst=40 nodelay;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 60s;
-        proxy_pass http://backend;
-    }
-
-{%- if not use_fastapi %}
-
-    location /static/ {
-        proxy_pass http://backend;
-        expires 7d;
-    }
-{%- endif %}
-{%- if use_keycloak %}
-
-    location /auth/ {
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_pass http://keycloak;
-    }
-{%- endif %}
-
-    location / {
-        root /usr/share/nginx/html;
-        try_files $uri $uri/ /index.html;
-    }
+    location / { return 301 https://$host$request_uri; }
 }
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name {{ domain }} localhost _;
+    server_tokens off;
+
+    ssl_certificate     /etc/letsencrypt/live/{{ domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:ssl:10m;
+
+    include /etc/nginx/snippets/app.conf;
+}
+{%- else %}
+server {
+    listen 80;
+    server_name {{ domain }} localhost _;
+    server_tokens off;
+
+    include /etc/nginx/snippets/app.conf;
+}
+{%- endif %}
