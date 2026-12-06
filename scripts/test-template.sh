@@ -72,6 +72,14 @@ make lint
 make test
 dcdev down -v >/dev/null 2>&1
 
+step "dev stack: frontend installs from the lockfile, nothing is root-owned, uploads can be written"
+dcdev up -d frontend
+curl -fsS --retry 120 --retry-delay 5 --retry-all-errors -o /dev/null http://localhost:5173/
+[[ -z "$(find frontend backend -user root -not -path '*/node_modules/*' 2>/dev/null | head -1)" ]] \
+  || { echo "root-owned files in the project:" >&2; find frontend backend -user root >&2; exit 1; }
+dcdev run --rm --no-deps backend sh -c 'mkdir -p "$MEDIA_ROOT" && touch "$MEDIA_ROOT/probe"'
+dcdev down -v >/dev/null 2>&1
+
 step "boot the production-like stack"
 dc build --quiet backend nginx
 dc up -d --wait db
@@ -185,11 +193,14 @@ expect_live v1.0.0
 step "deploy: a release that crashes is rolled back automatically"
 echo 'raise RuntimeError("broken release")' >> "$ENTRYPOINT_FILE"
 release v1.2.0
+started=$SECONDS
 if scripts/deploy.sh v1.2.0; then
   echo "deploy of a broken release reported success" >&2
   exit 1
 fi
 expect_live v1.0.0
+echo "rolled back in $((SECONDS - started)) s"
+(( SECONDS - started < 240 )) || { echo "rollback took too long" >&2; exit 1; }
 
 step "make targets use the deployed tag, not the one in .env"
 [[ "$(printf 'print-tag:\n\t@echo $$APP_TAG\n' | make -s -f Makefile -f - print-tag)" == "v1.0.0" ]]
