@@ -2,13 +2,18 @@
 # Build Word and (optionally) PDF versions of the playbook from the Markdown sources.
 # Usage: scripts/build-docs.sh [output_dir]
 # Requires: pandoc (PDF additionally needs a LaTeX engine, e.g. texlive-xetex)
+
+# -e: exit on error, unset variable, or failed pipe
+# -u: treat unset variables as an error
+# -o pipefail: return the exit status of the last command in the pipe that failed
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
-# Find the pandoc *program*. Note: `pip install pandoc` installs an unrelated Python
-# library, not this. Install the binary (apt/brew/winget), or `pip install pypandoc_binary`
-# in an active venv, which bundles one that we can use as a fallback.
+# Find the pandoc standalone command-line tool. Note: `pip install pandoc` installs
+# an unrelated Python library, not this. Install the binary (apt/brew/winget), or
+# `pip install pypandoc_binary` in an active venv, which bundles one that we can
+# use as a fallback.
 PANDOC="$(command -v pandoc || true)"
 if [[ -z "$PANDOC" ]]; then
   for py in python python3; do
@@ -43,6 +48,13 @@ SOURCES=(
   "$ROOT/registers/project-readiness.md"
 )
 
+# The main conversion: Markdown -> Word. We use GitHub-flavored Markdown (gfm) as the input format, which is what we use for the source files. The output format is docx, which is a Word document. We include a table of contents (toc) with a depth of 2, and we set the title and subtitle metadata. The output file is written to the specified output directory.
+# Uses the pandoc command to convert the Markdown sources to a Word document.
+# --from gfm: specifies the input format as GitHub-flavored Markdown.
+# --to docx: specifies the output format as Word document.
+# --toc: includes a table of contents in the output document.
+# --toc-depth=2: sets the depth of the table of contents to 2 levels.
+# -o: specifies the output file path for the generated Word document.
 "$PANDOC" "${SOURCES[@]}" \
   --from gfm --to docx \
   --toc --toc-depth=2 \
