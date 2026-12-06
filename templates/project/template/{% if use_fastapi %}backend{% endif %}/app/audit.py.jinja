@@ -1,0 +1,57 @@
+"""The audit log: an append-only table (stage 08). Write to it with ``record``."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import BigInteger, DateTime, Index, String, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from app.db import Base
+
+
+class AuditEvent(Base):
+    """Who did what, when. A database trigger refuses updates and deletes (see migration 0002)."""
+
+    __tablename__ = "audit_event"
+    __table_args__ = (Index("ix_audit_event_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    action: Mapped[str] = mapped_column(String(64), index=True)
+    actor: Mapped[str] = mapped_column(String(255), default="")
+    target: Mapped[str] = mapped_column(String(255), default="")
+    ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+{%- if multi_tenant %}
+    # Operator-facing: not protected by row-level security. Do not expose it through the API.
+    tenant_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+{%- endif %}
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+
+
+def record(
+    session: Session,
+    action: str,
+    *,
+    actor: str = "",
+    target: str = "",
+    ip_address: str | None = None,
+{%- if multi_tenant %}
+    tenant_id: int | None = None,
+{%- endif %}
+    **detail: Any,
+) -> AuditEvent:
+    """Append an event and commit it. Call it where logins, exports and role changes happen."""
+    event = AuditEvent(
+        action=action,
+        actor=actor,
+        target=target,
+        ip_address=ip_address,
+{%- if multi_tenant %}
+        tenant_id=tenant_id,
+{%- endif %}
+        detail=detail,
+    )
+    session.add(event)
+    session.commit()
+    return event

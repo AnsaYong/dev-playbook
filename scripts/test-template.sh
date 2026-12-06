@@ -253,23 +253,21 @@ expect_live v1.0.0
 
 step "deploy: a release that adds a migration"
 if [[ "$FRAMEWORK" == "django" ]]; then
-  mkdir -p backend/core/migrations
-  touch backend/core/migrations/__init__.py
-  cat > backend/core/migrations/0001_release_marker.py <<'EOF'
+  cat > backend/core/migrations/0002_release_marker.py <<'EOF'
 from django.db import migrations
 
 
 class Migration(migrations.Migration):
-    dependencies = []
+    dependencies = [("core", "0001_audit_event")]
     operations = [migrations.RunSQL("CREATE TABLE release_marker (id int)")]
 EOF
   ENTRYPOINT_FILE=backend/config/wsgi.py
 else
-  cat > backend/migrations/versions/0002_release_marker.py <<'EOF'
+  cat > backend/migrations/versions/0003_release_marker.py <<'EOF'
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 

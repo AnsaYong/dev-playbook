@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e changelog tls-init migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -57,6 +57,11 @@ changelog: ## Rebuild CHANGELOG.md from commits; before a release: make changelo
 {%- if use_tls %}
 tls-init: ## Certificates: make tls-init STEP=dummy (before first deploy), then STEP=issue EMAIL=you@example.com
 	scripts/tls-init.sh $(STEP) $(EMAIL)
+{%- endif %}
+
+{%- if not use_fastapi %}
+seed: ## Create demo users for local development (prints the password)
+	$(DCDEV) run --rm backend python manage.py seed_demo
 {%- endif %}
 
 audit: ## Dependency vulnerability scan

@@ -1,0 +1,27 @@
+"""Write to the audit log."""
+
+from .models import AuditEvent
+
+
+def client_ip(request) -> str | None:
+    """The caller's address. nginx sets X-Forwarded-For; the last entry is the one it saw."""
+    if request is None:
+        return None
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    return forwarded.split(",")[-1].strip() or request.META.get("REMOTE_ADDR") or None
+
+
+def record(action: str, *, actor=None, target: str = "", request=None, **detail) -> AuditEvent:
+    """Append an event. ``action`` is a short verb phrase, like ``login`` or ``export.samples``."""
+    actor = actor if actor is not None and getattr(actor, "is_authenticated", True) else None
+    return AuditEvent.objects.create(
+        action=action,
+        actor_id=getattr(actor, "pk", None),
+        actor_username=getattr(actor, "get_username", lambda: "")() if actor else "",
+        target=target,
+        ip_address=client_ip(request),
+{%- if multi_tenant %}
+        tenant_id=getattr(actor, "tenant_id", None),
+{%- endif %}
+        detail=detail,
+    )
