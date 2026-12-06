@@ -13,7 +13,9 @@ export default function App() {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem" }}>
       <h1>It works.</h1>
-      <p>Backend status: <strong>{health}</strong></p>
+      <p>
+        Backend status: <strong>{health}</strong>
+      </p>
     </main>
   );
 }

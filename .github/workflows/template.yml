@@ -32,3 +32,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install "copier>=9,<10"
       - run: scripts/test-template.sh ${{ matrix.framework }} ${{ matrix.multi_tenant }} ${{ matrix.keycloak }}
+        env:
+          # The browser test needs a large image; the frontend is the same in every variant, so
+          # two variants (one per backend) are enough.
+          E2E: ${{ matrix.multi_tenant == 'true' && matrix.keycloak == 'false' && '1' || '' }}

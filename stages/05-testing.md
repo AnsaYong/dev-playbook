@@ -8,8 +8,8 @@
 |---|---|---|---|
 | Unit | pytest (+ pytest-django for Django) | business logic, calculations, parsers (e.g. TIMA/MLA exports) | every commit |
 | API/integration | pytest + DRF APIClient (Django) or FastAPI TestClient, real Postgres in CI | endpoints, permissions, **tenant isolation**, migrations | every commit |
-| Frontend | Vitest + Testing Library | components with logic | every commit |
-| End-to-end | Playwright | 3–5 critical journeys (login, upload, view report) | before release |
+| Frontend | Vitest + Testing Library (`make test`) | components with logic | every commit |
+| End-to-end | Playwright (`make e2e`) | 3–5 critical journeys (login, upload, view report). The template ships one smoke test; add one per journey | every pull request, in CI |
 | Restore test | `scripts/restore-test.sh` | backups actually restore | weekly, automated |
 | Load (optional) | k6 or Locust | expected peak × 3 | before go-live / big change |
 

@@ -1,0 +1,28 @@
+# {{ project_name }} — Licences and third-party costs
+
+For the client or successor (stage 12): what the system depends on, what it costs, and the
+licence terms that matter. Copy the licence column from the playbook's `registers/tool-inventory.md`.
+
+## Software
+
+| Component | Used for | Licence | Cost | Note |
+|---|---|---|---|---|
+| {% if use_fastapi %}FastAPI, SQLAlchemy, Alembic{% else %}Django, Django REST framework{% endif %} | Backend | BSD / MIT | free | |
+| React, Vite | Frontend | MIT | free | |
+| PostgreSQL 16 | Database | PostgreSQL licence | free | |
+| Nginx | Web server | BSD | free | |
+{%- if use_keycloak %}
+| Keycloak | Login | Apache-2.0 | free | |
+{%- endif %}
+| Prometheus, Alertmanager | Monitoring | Apache-2.0 | free | |
+| Grafana | Dashboards | AGPL-3.0 | free | Fine to run unmodified; take care before modifying and hosting it for others |
+
+## Services and recurring costs
+
+| Service | Used for | Cost per month | Paid by | Renewal date |
+|---|---|---|---|---|
+| Hosting (VM) | Production host | | | |
+| Domain `{{ domain }}` | DNS | | | |
+| Off-site backup storage | Backups | | | |
+| External uptime check | Alerts | | | |
+| Error tracking | Application errors | | | |

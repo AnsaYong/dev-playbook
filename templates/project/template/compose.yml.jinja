@@ -70,6 +70,21 @@ services:
       db: { condition: service_healthy }
     logging: *logging
 
+  # Browser smoke test against the stack: `make e2e`. Keep the image tag equal to the
+  # @playwright/test version in frontend/package.json.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.1-jammy
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      BASE_URL: http://nginx
+    volumes:
+      - ./frontend:/work
+      - e2e_node_modules:/work/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      nginx: { condition: service_started }
+
   nginx:
     image: ${REGISTRY:-local}/{{ project_slug }}-nginx:${APP_TAG:-local}
     build: { context: ., dockerfile: frontend/Dockerfile, target: prod }
@@ -187,6 +202,7 @@ services:
     logging: *logging
 
 volumes:
+  e2e_node_modules:
   pgdata:
   media:
   promdata:

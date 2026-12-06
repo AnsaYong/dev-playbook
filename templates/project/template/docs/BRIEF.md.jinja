@@ -1,0 +1,44 @@
+# {{ project_name }} — Project brief
+
+One page. Agree it with the client or sponsor before building (email confirmation counts) and
+update it when scope changes. Stage 01 of the playbook explains each heading.
+
+| | |
+|---|---|
+| Owner | |
+| Support status | active / maintenance / frozen |
+| Signs off | |
+| Date agreed | |
+
+## Problem
+
+What is wrong today, for whom, and what does it cost?
+
+## Users
+
+Who uses it, how many, and how often?
+
+## Success metric
+
+One measurable outcome, for example "turnaround time per sample visible within one day", not
+"better tracking".
+
+## Constraints
+
+- **Data:** public / internal / confidential / personal (POPIA)
+- **Tenancy:** {% if multi_tenant %}multi-tenant, shared database with row-level security{% else %}single-tenant{% endif %}
+- **Hosting:** who owns the server, network access, where backups go
+- **Availability and recovery:** target availability, RPO and RTO (defaults are in the playbook's stage 00)
+- **Integrations:**
+
+## Out of scope
+
+What this project will not do. Changes to this list go through the change process below.
+
+## Change process
+
+For paid work: how a request outside this brief is estimated, agreed and invoiced.
+
+## If it is shut down
+
+Export format, retention period and how data is deleted.

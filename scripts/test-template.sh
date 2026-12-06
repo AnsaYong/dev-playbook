@@ -49,6 +49,11 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
+for f in docs/BRIEF.md docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+  frontend/package-lock.json frontend/eslint.config.js; do
+  [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
+done
+! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
 sed -e 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' \
     -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" \
     -e "s#^REGISTRY=.*#REGISTRY=localhost:$REGISTRY_PORT/pbtest#" .env.example > .env
@@ -96,6 +101,11 @@ fi
 step "app role cannot bypass row-level security"
 [[ "$(app_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")" == "f" ]]
 ! app_sql "CREATE TABLE should_not_exist (id int)" 2>/dev/null
+
+if [[ -n "${E2E:-}" ]]; then
+  step "browser smoke test (Playwright)"
+  make e2e
+fi
 
 step "metrics exporter connects with a statistics-only role"
 dc --profile monitoring up -d postgres-exporter
