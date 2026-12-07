@@ -29,12 +29,14 @@ Project: ________  Owner: ________  Target go-live: ________
 ## D. Resilience & operations
 - [ ] Host baseline done (07)
 - [ ] External uptime check alerting to phone (09)
-- [ ] Alert test performed (09)
+- [ ] Alertmanager receiver filled in; a test alert reached my phone (09)
 - [ ] Nightly backup + encrypted off-site copy (10)
 - [ ] Automated weekly restore test green (10)
 - [ ] DR drill done; measured RTO = ____ h (10)
 - [ ] Runbook complete: deploy, rollback, restore, restart, logs, contacts (11)
 - [ ] Support/SLA terms agreed with client (11)
+- [ ] Reliability targets (availability and request success) and the error-budget policy written in the brief (09)
+- [ ] Breach steps and the client's POPIA contact path filled in in the runbook; practice incident run (08, 11)
 
 ## E. Handover-ready (before contract end or leave)
 - [ ] ACCESS.md, RISKS.md, DEPENDENCIES.md current (12)

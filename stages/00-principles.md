@@ -27,7 +27,7 @@ These override everything else in the playbook when they conflict.
 |---|---|
 | Recovery Point Objective (RPO) | ≤ 24 h (daily backup); ≤ 1 h for systems with frequent writes |
 | Recovery Time Objective (RTO) | ≤ 4 h to restore on a fresh host from runbook |
-| Availability target | 99.5 % monthly (≈ 3.6 h downtime) unless contract says otherwise |
+| Availability target | 99.5 % monthly (≈ 3.6 h downtime) unless contract says otherwise; tracked as an objective with an error budget (stage 09) |
 | Detection | I am alerted within 5 min of the site being down |
 | Restore test | Automated, at least weekly, result visible on a dashboard |
 | Bus factor | Runbook lets a competent stranger redeploy from scratch |

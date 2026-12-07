@@ -15,6 +15,7 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | ADR | Architecture Decision Record | Short dated note recording one decision, its alternatives and consequences. Never edited after acceptance, only superseded | `adr/`, all stages |
 | NFR | Non-Functional Requirement | *How well* and *under what constraints* a system must work (hosting, security, availability, volume), as opposed to *what* it does | 01, 02 |
 | SLA | Service Level Agreement | Contracted promise to a client: uptime, response times to incidents | 11, readiness |
+| SLO | Service Level Objective | Internal reliability target you measure (for example 99.5 % availability a month). Equal to or tighter than the SLA. The failure it allows is the *error budget* | 00, 09 |
 | LOI | Letter of Intent | Written, non-binding commitment from a prospective client; evidence of demand | 01 |
 | PR | Pull Request | Proposed merge of a branch on GitHub, where CI runs and changes are reviewed | 04, 06 |
 | E2E | End-to-End (test) | Test that drives the real UI through a full user journey (login → upload → report) | 05 |
@@ -89,6 +90,7 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | STRIDE | Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege | Checklist of threat types used in threat modelling | roadmap |
 | SSH | Secure Shell | Encrypted remote login, also usable for git | 07, runbook |
 | CVE | Common Vulnerabilities and Exposures | Public ID for a known security flaw (e.g. CVE-2024-1234) | 06, 08 |
+| CVSS | Common Vulnerability Scoring System | 0 to 10 severity score attached to a CVE; sets the patch deadline (stage 11) | 11 |
 | OWASP | Open Worldwide Application Security Project | Security community; publishes ZAP and the Top 10 web risks | 08 |
 | ZAP | Zed Attack Proxy | OWASP's free web-app security scanner; baseline scan before go-live | 08 |
 | SHA | Secure Hash Algorithm | Here usually the **git commit SHA**: the commit's unique hash, used to tag images | 04, 06 |

@@ -46,6 +46,33 @@ Written so that someone who isn't me can operate and recover this system.
 | Bad deploy | Grafana error rate; `.deploy/history.log` | `make rollback` |
 | Data corruption / accidental delete | identify time of damage | restore latest good dump to a **staging** DB first, then decide |
 
+## Incidents
+
+Severity, client messages and the postmortem process are in playbook stage 11. In short:
+
+1. Tell the client within 30 minutes (Severity 1) or the same working day (Severity 2).
+2. Mitigate first (`make rollback`, restart, restore), find the cause later.
+3. Write a postmortem within 3 working days; each action is a GitHub Issue with a due date.
+
+### Suspected breach (security incident)
+
+Treat it as Severity 1 until you know personal data was not involved. Write down the time of
+each step.
+
+1. **Contain, keep evidence.** Rotate the suspect secrets (`.env`, Keycloak admin, GitHub and
+   registry tokens, SSH keys); revoke sessions. If the host is compromised, block it at the
+   firewall instead of deleting it. Copy logs off first: `docker compose logs --no-color >
+   incident-logs.txt`, the Nginx logs, `/var/log/auth.log`, and the audit table.
+2. **Find out what was exposed:** which personal data, whose, which period. If unsure, assume it was.
+3. **Tell the client the same day.** They are the responsible party under POPIA; section 22
+   requires them to notify the Information Regulator and the affected people as soon as
+   reasonably possible. Give them what happened, what data, how many people, when, what you did.
+4. **Recover:** rebuild from the disaster-recovery steps below rather than cleaning the host;
+   restore data from a backup from before the compromise; fix the hole that was used.
+5. Postmortem, as above, plus who was told and when.
+
+Client IT contact and the Information Regulator's notification form: `<link, filled in at go-live>`.
+
 ## Disaster recovery (full host loss)
 
 Target RTO ≤ 4 h. Follow playbook stage 10:

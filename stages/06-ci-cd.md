@@ -31,6 +31,43 @@ Client/employer VMs are usually not reachable from GitHub, so the default is
 If the server *is* reachable, a manual-approval GitHub Actions job can SSH in and run the
 same script. Same script either way — never two deploy paths.
 
+## Releasing
+
+A release is a version tag that reaches production. The checklist lives in the project as
+`docs/RELEASING.md` (generated from the template); the steps are:
+
+1. **Before tagging:** CI is green on `main`; `make changelog` shows what is going out; any
+   migration is backward compatible with the previous version; the client is not in a busy
+   period (see deploy windows below).
+2. **Notes:** run `make changelog` (git-cliff, from Conventional Commit messages). Edit the
+   output into 3-6 lines a client would understand: what they will notice, what changed for
+   them, anything they must do. Commit titles are not release notes.
+3. **Tell the client first** for anything they will notice (new screen, changed behaviour,
+   downtime): the message below, at least one working day ahead for planned downtime.
+4. **Tag and deploy:** `git tag vX.Y.Z && git push --tags`, wait for the release workflow, then
+   `make deploy TAG=vX.Y.Z` on the server. Deploy takes a backup first and rolls back by itself
+   if the health check fails.
+5. **Check:** `/health/ready`, one real action in the app, the Grafana error rate for 15 minutes.
+6. **Close:** tell the client it is done (one line plus the notes); record the tag in the
+   project's changelog. If you rolled back, that is an incident of Severity 3 at least: log it.
+
+### Client notice template
+
+> Subject: [Service name] — update [vX.Y.Z] on [date]
+>
+> On [date] at [time] we will release an update. [Expected downtime: none / about N minutes.]
+>
+> What you will notice: [one line per visible change].
+> What you need to do: [nothing / ...].
+>
+> If anything looks wrong afterwards, reply to this message or call [number].
+
+**Alternatives.** Feature flags (ship dark, switch on later) and blue-green deploys (two stacks,
+switch traffic) reduce release risk further. Both add moving parts a solo operator has to
+maintain; adopt a flag only for a change that cannot be rolled back with `make rollback`, and
+revisit blue-green when the availability objective in stage 09 cannot be met with a short
+restart.
+
 ## Rules
 
 - No deploy without green CI on that exact commit. The release workflow enforces this: it
@@ -45,4 +82,5 @@ same script. Same script either way — never two deploy paths.
 - [ ] Images tagged with version + SHA, pushed to registry
 - [ ] Deploy script does backup → migrate → health check → auto-rollback
 - [ ] Rollback tested at least once per project
+- [ ] Release checklist (`docs/RELEASING.md`) used for each production release; client told before visible changes
 - [ ] Dependabot (or Renovate) enabled for pip, npm, Docker, Actions

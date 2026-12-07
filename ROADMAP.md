@@ -14,7 +14,7 @@ checklist, the project template or an ADR.
 | 0 | Safety: tenant isolation | The app's database role cannot read across tenants | **Done** |
 | 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | **Done**: all 8 variants pass in CI |
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
-| 3 | Operate and learn | One practice incident run end to end | Not started |
+| 3 | Operate and learn | One practice incident run end to end | Built; practice incident run once (see its postmortem); **CI run pending** |
 | 4 | Build well | Each topic is in a stage file with a checklist | Not started |
 | 5 | Product and upkeep | Tried on one real project | Not started |
 
@@ -83,6 +83,21 @@ commands, not the workflows, have been run.
 | [ ] | Security incident response | Breach runbook including POPIA notification; patch deadlines by severity | Outsourced response retainer | 08, 11 |
 | [ ] | Release management | Release checklist, release notes, client notice | Feature flags; blue-green deploys | 06 |
 | [ ] | Reliability targets | One or two service level objectives with an error budget | Keep only the 99.5% availability target | 00, 09 |
+
+Built; the boxes are ticked when the pull request's CI run passes.
+
+- Postmortem: `registers/postmortems/TEMPLATE.md`, stage 11 process, incident log kept for Sev 3
+  and near-misses. Actions are GitHub Issues: the first postmortem lists four, to be created.
+- Security incident response: breach steps, client message, POPIA section 22 path and patch
+  deadlines in stage 11; the same steps in the generated runbook. The POPIA text is guidance,
+  not legal advice, and the Regulator's form link is a placeholder to fill per client.
+- Release management: stage 06 section, `docs/RELEASING.md` in the generated project.
+- Reliability targets: two SLOs and a budget policy in stage 09; the `ErrorBudgetBurn` alert is
+  in the template (its rule is checked to evaluate; it has not fired).
+- **Practice incident:** `scripts/drill-incident.sh` was run once (Django): alert at 162 s,
+  recovery 6 s, and it found that the Alertmanager receiver is a silent placeholder (postmortem
+  `2026-12-07-drill-backend-stopped.md`). Not covered: message delivery, the external uptime
+  check, and non-Django variants.
 
 ## Phase 4: Build well
 
