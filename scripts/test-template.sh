@@ -118,7 +118,9 @@ if [[ "$TLS" == "true" ]]; then
   dc exec -T nginx nginx -t
   # The temporary certificate is not certbot's, so there is nothing to renew: this proves the
   # command in the certbot service runs. Real renewal needs a public domain and is not tested.
-  dc run --rm --no-deps --entrypoint certbot certbot renew --dry-run 2>&1 | grep -q "No simulated renewals"
+  renew_out="$(dc run --rm --no-deps --entrypoint certbot certbot renew --dry-run 2>&1)" \
+    || { echo "$renew_out" >&2; exit 1; }
+  grep -q "No simulated renewals" <<<"$renew_out" || { echo "$renew_out" >&2; exit 1; }
 fi
 
 if [[ -n "${E2E:-}" ]]; then
@@ -140,6 +142,7 @@ MON="postgres-exporter cadvisor prometheus alertmanager grafana"
 # node-exporter needs the host's root filesystem as a shared mount, which Docker Desktop on macOS lacks.
 NODE=yes; [[ "$(uname)" == "Darwin" ]] && NODE=no
 [[ "$NODE" == "yes" ]] && MON="$MON node-exporter"
+mkdir -p .metrics   # as make monitoring and lib.sh do; otherwise Docker creates it as root
 dc --profile monitoring up -d $MON
 python3 - "$TLS" "$NODE" <<'PYEND'
 import base64, json, os, sys, time, urllib.parse, urllib.request

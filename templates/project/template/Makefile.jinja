@@ -32,6 +32,7 @@ logs: ## Tail logs
 	$(DC) logs -f --tail=100
 
 monitoring: ## Start Prometheus, Grafana, exporters
+	@mkdir -p .metrics  # else Docker creates it owned by root and the backup script cannot write to it
 	$(DC) --profile monitoring up -d
 
 test: ## Backend tests with coverage (uses the dev db container), then frontend tests
