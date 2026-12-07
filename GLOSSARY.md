@@ -90,6 +90,8 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | STRIDE | Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege | Checklist of threat types used in threat modelling | roadmap |
 | SSH | Secure Shell | Encrypted remote login, also usable for git | 07, runbook |
 | CVE | Common Vulnerabilities and Exposures | Public ID for a known security flaw (e.g. CVE-2024-1234) | 06, 08 |
+| AI | Artificial intelligence | Here: an assistant that reviews a diff and suggests changes. Advice, never a gate | 04 |
+| MPL | Mozilla Public License | Open-source licence; MPL-2.0 requires sharing changes to the licensed files only, so using the tool is unrestricted | tool inventory |
 | CVSS | Common Vulnerability Scoring System | 0 to 10 severity score attached to a CVE; sets the patch deadline (stage 11) | 11 |
 | OWASP | Open Worldwide Application Security Project | Security community; publishes ZAP and the Top 10 web risks | 08 |
 | ZAP | Zed Attack Proxy | OWASP's free web-app security scanner; baseline scan before go-live | 08 |

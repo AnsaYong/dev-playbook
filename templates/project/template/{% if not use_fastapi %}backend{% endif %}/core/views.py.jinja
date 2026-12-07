@@ -3,6 +3,8 @@
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.http import JsonResponse
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 {%- if multi_tenant %}
@@ -50,6 +52,14 @@ def ready(request):
     )
 
 
+class MeSerializer(serializers.Serializer):
+    """The shape of `GET /api/v1/me/`. It is the API contract: `scripts/api-diff.sh` compares it."""
+
+    username = serializers.CharField()
+    is_staff = serializers.BooleanField()
+
+
+@extend_schema(responses=MeSerializer)
 @api_view(["GET"])
 def me(request):
     user = request.user

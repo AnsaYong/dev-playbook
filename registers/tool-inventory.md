@@ -27,6 +27,9 @@ Delete rows for tools no longer used; history lives in git.
 | 05 | factory_boy | test data | pinned | MIT | – | 2026-11-08 |
 | 05 | Vitest + Testing Library | frontend tests | pinned | MIT | – | 2026-11-08 |
 | 05 | Playwright | E2E | pinned | Apache-2.0 | – | 2026-11-08 |
+| 05 | axe-core (via @axe-core/playwright) | accessibility checks in the browser test | pinned in package.json | MPL-2.0 | – | 2026-12-07 |
+| 05 | k6 | load tests (`make loadtest`) | pinned image tag | AGPL-3.0 (run as a tool, not linked) | – | 2026-12-07 |
+| 04 | oasdiff | breaking API change check (`scripts/api-diff.sh`) | pinned image tag | Apache-2.0 | – | 2026-12-07 |
 | 06 | GitHub Actions | CI | SaaS | free tier | – | 2026-11-08 |
 | 06 | GHCR | image registry | SaaS | free tier | – | 2026-11-08 |
 | 06 | Dependabot | dependency updates | SaaS | free | – | 2026-11-08 |

@@ -40,6 +40,8 @@ I did.
   call `record()` where the project authenticates; with Keycloak, also enable its login events.
   The table is operator-facing and not tenant-isolated: never expose it through the API.
 
+The threat model (`docs/THREAT_MODEL.md`, stage 02) lists what each control above is for; update it when a control changes.
+
 ## Checklist (pre-go-live)
 
 - [ ] `python manage.py check --deploy` (Django) or `python -m app.checks` (FastAPI) passes clean
@@ -50,6 +52,7 @@ I did.
 - [ ] Trivy: no unfixed CRITICAL in images
 - [ ] Backups encrypted; key stored separately from backups (password manager)
 - [ ] Audit log enabled
+- [ ] Threat model reviewed since the last new entry point or integration
 
 ## Tools
 

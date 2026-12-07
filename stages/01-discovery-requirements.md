@@ -14,6 +14,43 @@ logical components of the system are (behavior).
   (client on-prem? Protection of Personal Information Act, POPIA?), integrations.
 - For paid work: a written **scope + change process** before starting.
 
+## Planning and estimation
+
+Estimates of software are unreliable, and a solo operator has no team average to hide behind. Plan
+with **appetite** instead: decide how much time an outcome is worth, then shape the work to fit.
+
+- **Milestones:** three to five, each a demonstrable outcome the client can use, with an
+  appetite in weeks. They live in the brief (`docs/BRIEF.md`, "Milestones") and as GitHub milestones.
+- **Stories:** one GitHub Issue each (the template asks for the story, acceptance criteria and
+  appetite). The largest allowed appetite is 3 days; a bigger story is split before it starts.
+- **When it will not fit:** cut scope, do not extend time. Look at the issue at half its
+  appetite: if less than half the acceptance criteria are met, cut now.
+- **Definition of Ready** (before starting): acceptance criteria checkable; appetite set and at
+  most 3 days; data and tenancy impact known; any screen sketched; no blocking questions.
+- **Definition of Done** (before closing): the pull request template's list: CI green, acceptance
+  criteria shown, docs changed where behaviour changed, self-review done.
+- **Cadence:** a weekly 30-minute look at the board and the milestone's remaining appetite; no
+  ceremonies.
+
+**Alternatives.** Scrum sprints suit a team that needs a shared rhythm; for one person they add
+overhead. Kanban with a work-in-progress limit of two is a fair alternative when the work is
+mostly support requests rather than a build.
+
+## UX and accessibility
+
+- **Wireframes before build.** For each screen that is new, draw it first (paper and a photo,
+  Excalidraw, or Figma) and link it in the story. It is the cheapest time to find that a flow is
+  wrong. Skip it only for a change to text or a single field.
+- **Standard:** WCAG 2.2 level AA unless the contract says otherwise, which is also what public
+  sector and many corporate clients ask for.
+- **Checked three ways:** (1) the axe check inside the Playwright test (`make e2e`) fails on
+  detectable violations such as missing labels or poor contrast; (2) a keyboard-only walk through
+  each new screen (can you reach and operate everything with Tab, Enter and Space, and see where
+  the focus is?); (3) before go-live, one pass with a screen reader on the main journey.
+  Automated tools find only part of the problems, so (2) and (3) are not optional.
+- **Alternative:** Lighthouse's accessibility score in the browser is quicker but shallower; use
+  it only as a sanity check.
+
 ## Why
 
 Solo work fails mostly from building the wrong thing or scope creep, not from bad code.
@@ -33,6 +70,8 @@ VM with no internet" in week six is expensive.
 - [ ] Hosting constraint known: who owns the server, network access, backups location
 - [ ] RPO/RTO and availability agreed (default from `00-principles.md` if unstated)
 - [ ] Out-of-scope list written
+- [ ] Milestones with appetites in the brief; stories use the issue template (Definition of Ready)
+- [ ] Wireframes drawn for the main screens; accessibility standard (default WCAG 2.2 AA) stated
 - [ ] For a product idea: evidence of demand (paying pilot, LOI, or ≥ 5 validated interviews)
 
 ## Tools

@@ -30,6 +30,19 @@ One measurable outcome, for example "turnaround time per sample visible within o
 - **Hosting:** who owns the server, network access, where backups go
 - **Availability and recovery:** target availability, RPO and RTO (defaults are in the playbook's stage 00); the two reliability objectives and the error-budget policy (stage 09)
 - **Integrations:**
+- **Performance:** expected peak users and requests per second; the 95th-percentile response time the client will accept (the latency budget, default 500 ms); the data volume in a year (stage 05)
+- **Accessibility:** the standard required (default WCAG 2.2 level AA) and who uses assistive technology
+
+## Milestones
+
+Three to five milestones, each a demonstrable outcome (not a date list of tasks) with the
+**appetite** it is worth: the most time you will spend, in weeks. When a milestone will not fit,
+cut scope rather than extend the time. Stories inside a milestone are GitHub Issues with their
+own appetite of at most 3 days.
+
+| Milestone | What the client can do afterwards | Appetite |
+|---|---|---|
+| | | |
 
 ## Out of scope
 

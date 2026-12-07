@@ -36,6 +36,15 @@ flowchart TB
 2. Nginx ↔ backend: internal Docker network; `/metrics` blocked externally.
 3. Backend ↔ DB: app role without superuser/BYPASSRLS{% if multi_tenant %}; RLS enforces tenant isolation{% endif %}.
 
+## Capacity
+
+| Item | Value |
+|---|---|
+| Expected peak concurrent users (from the brief) | |
+| Latency budget (95th percentile) | 500 ms unless the brief says otherwise |
+| Load tested (virtual users, duration, date) | |
+| Capacity: load at which a budget was first missed | |
+
 ## State inventory (everything here must be backed up)
 
 | State | Where | Backup |
