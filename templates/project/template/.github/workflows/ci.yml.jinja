@@ -92,9 +92,23 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version-file: frontend/.nvmrc }
       - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm run build
       - run: npm test
       - run: npm audit --audit-level=high --omit=dev
+
+  e2e:
+    needs: [lint, backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Throwaway environment file
+        run: sed 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' .env.example > .env
+      - name: Browser smoke test
+        run: make e2e
+      - if: failure()
+        run: docker compose -f compose.yml logs --tail=100
 
   images:
     needs: [lint, backend, frontend]

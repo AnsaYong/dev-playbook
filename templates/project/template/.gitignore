@@ -17,6 +17,7 @@ __pycache__/
 htmlcov/
 staticfiles/
 media/
+.dev-media/
 
 # node
 node_modules/

@@ -33,7 +33,12 @@ I did.
 **Data protection (POPIA)**
 - Data classification from stage 01 drives encryption and retention.
 - Backups encrypted before leaving the host (restic or `age`).
-- Audit log for logins, exports, permission changes (append-only table).
+- Audit log for logins, exports, permission changes: the template ships an append-only table
+  (`AuditEvent`; a database trigger refuses updates and deletes) and `record()` to write to it.
+  Django records logins, failed logins and group or permission changes by itself; record
+  exports and other sensitive actions where they happen. FastAPI has no login of its own, so
+  call `record()` where the project authenticates; with Keycloak, also enable its login events.
+  The table is operator-facing and not tenant-isolated: never expose it through the API.
 
 ## Checklist (pre-go-live)
 

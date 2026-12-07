@@ -70,14 +70,38 @@ services:
       db: { condition: service_healthy }
     logging: *logging
 
+  # Browser smoke test against the stack: `make e2e`. Keep the image tag equal to the
+  # @playwright/test version in frontend/package.json.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.1-jammy
+    profiles: [tools]
+    working_dir: /work
+    environment:
+      BASE_URL: {% if use_tls %}https{% else %}http{% endif %}://nginx
+    volumes:
+      - ./frontend:/work
+      - e2e_node_modules:/work/node_modules
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test"]
+    depends_on:
+      nginx: { condition: service_started }
+
   nginx:
     image: ${REGISTRY:-local}/{{ project_slug }}-nginx:${APP_TAG:-local}
     build: { context: ., dockerfile: frontend/Dockerfile, target: prod }
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-8080}:80"
+{%- if use_tls %}
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    # Reload every 6 hours so a renewed certificate is picked up without a restart.
+    command: ["sh", "-c", "(while :; do sleep 6h; nginx -s reload; done) & exec nginx -g 'daemon off;'"]
+{%- endif %}
     depends_on:
-      backend: { condition: service_healthy }
+      # Started, not healthy: deploy.sh judges the release itself and can roll back quickly.
+      backend: { condition: service_started }
 {%- if use_keycloak %}
       keycloak: { condition: service_started }   # nginx will not start if the name is unknown
 {%- endif %}
@@ -126,6 +150,22 @@ services:
     logging: *logging
 {%- endif %}
 
+{%- if use_tls %}
+
+  # Renews Let's Encrypt certificates (twice a day; certbot only acts within 30 days of expiry).
+  # The first certificate comes from `make tls-init`.
+  certbot:
+    image: certbot/certbot:v2.11.0
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    deploy:
+      resources: { limits: { memory: 256m } }
+    logging: *logging
+{%- endif %}
+
   # ---------- monitoring profile: `make monitoring` ----------
   prometheus:
     image: prom/prometheus:v2.55.1
@@ -137,6 +177,7 @@ services:
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./monitoring/extra:/etc/prometheus/extra:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
     logging: *logging
@@ -159,9 +200,33 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafanadata:/var/lib/grafana
     ports: ["127.0.0.1:3000:3000"]
     logging: *logging
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    deploy:
+      resources: { limits: { memory: 256m } }
+    logging: *logging
+{%- if use_tls %}
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    logging: *logging
+{%- endif %}
 
   node-exporter:
     image: prom/node-exporter:v1.8.2
@@ -186,6 +251,11 @@ services:
     logging: *logging
 
 volumes:
+  e2e_node_modules:
+{%- if use_tls %}
+  certs:
+  certbot_www:
+{%- endif %}
   pgdata:
   media:
   promdata:

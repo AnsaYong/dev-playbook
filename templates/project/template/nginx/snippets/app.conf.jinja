@@ -1,0 +1,59 @@
+# The application, shared by the HTTP and HTTPS server blocks. Included from default.conf.
+    client_max_body_size 50m;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" always;
+{%- if use_tls %}
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+{%- endif %}
+
+    location = /nginx-health { access_log off; return 200 "ok\n"; }
+
+    # Metrics are for Prometheus on the internal network only.
+    location = /metrics { deny all; }
+
+{%- if not use_fastapi %}
+    location /admin/login/ {
+        limit_req zone=login burst=5 nodelay;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://backend;
+    }
+{%- endif %}
+
+    location ~ ^/({% if use_fastapi %}api|health{% else %}api|admin|health{% endif %})/? {
+        limit_req zone=api burst=40 nodelay;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+        proxy_pass http://backend;
+    }
+
+{%- if not use_fastapi %}
+
+    location /static/ {
+        proxy_pass http://backend;
+        expires 7d;
+    }
+{%- endif %}
+{%- if use_keycloak %}
+
+    location /auth/ {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://keycloak;
+    }
+{%- endif %}
+
+    location / {
+        root /usr/share/nginx/html;
+        try_files $uri $uri/ /index.html;
+    }

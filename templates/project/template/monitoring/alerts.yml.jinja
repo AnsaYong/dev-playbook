@@ -41,11 +41,35 @@ groups:
         labels: { severity: page }
         annotations: { summary: "Less than 5% disk free on {% raw %}{{ $labels.mountpoint }}{% endraw %}" }
 
+      - alert: ContainerMemoryNearLimit
+        expr: max by (name) (container_memory_working_set_bytes{name!=""} / (container_spec_memory_limit_bytes{name!=""} > 0)) > 0.9
+        for: 10m
+        labels: { severity: warn }
+        annotations: { summary: "Container {% raw %}{{ $labels.name }}{% endraw %} is above 90% of its memory limit" }
+
       - alert: HighMemory
         expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
         for: 10m
         labels: { severity: warn }
         annotations: { summary: "Host memory above 90%" }
+
+{%- if use_tls %}
+
+  - name: tls
+    rules:
+      # The certbot service renews at 30 days left; this fires if renewal has been failing.
+      - alert: CertExpiring
+        expr: (probe_ssl_earliest_cert_expiry - time()) < 21 * 86400
+        for: 1h
+        labels: { severity: warn }
+        annotations: { summary: "TLS certificate expires in under 21 days: renewal is not working" }
+
+      - alert: CertProbeFailing
+        expr: probe_success{job="tls"} == 0
+        for: 30m
+        labels: { severity: warn }
+        annotations: { summary: "Cannot read the TLS certificate from nginx" }
+{%- endif %}
 
   - name: backups
     rules:

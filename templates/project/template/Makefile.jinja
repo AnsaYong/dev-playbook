@@ -5,12 +5,15 @@ DCDEV := docker compose -f compose.yml -f compose.dev.yml
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
+# Install frontend packages only when the lockfile changed (see compose.dev.yml).
+NPM_INSTALL := [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund
+
 # On a deployed server, act on the release that is running, not APP_TAG from .env.
 ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -29,14 +32,38 @@ logs: ## Tail logs
 	$(DC) logs -f --tail=100
 
 monitoring: ## Start Prometheus, Grafana, exporters
+	@mkdir -p .metrics  # else Docker creates it owned by root and the backup script cannot write to it
 	$(DC) --profile monitoring up -d
 
-test: ## Backend tests with coverage (uses the dev db container)
+test: ## Backend tests with coverage (uses the dev db container), then frontend tests
 	$(DCDEV) run --rm test
+	$(DCDEV) run --rm --no-deps frontend sh -c "$(NPM_INSTALL) && npm test"
 
-lint: ## Linters
+lint: ## Linters (backend and frontend)
 	$(DCDEV) run --rm --no-deps backend ruff check .
 	$(DCDEV) run --rm --no-deps backend ruff format --check .
+	$(DCDEV) run --rm --no-deps frontend sh -c "$(NPM_INSTALL) && npm run lint && npm run format:check"
+
+e2e: ## Browser smoke test against the production-like stack (builds and starts it)
+{%- if use_tls %}
+	scripts/tls-init.sh dummy
+{%- endif %}
+	$(DC) up -d --build --wait backend nginx
+	$(DC) run --rm e2e
+
+changelog: ## Rebuild CHANGELOG.md from commits; before a release: make changelog TAG=v1.2.0
+	docker run --rm -v "$$PWD:/app" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+	  orhunp/git-cliff:2.7.0 --output CHANGELOG.md $(if $(TAG),--tag $(TAG))
+
+{%- if use_tls %}
+tls-init: ## Certificates: make tls-init STEP=dummy (before first deploy), then STEP=issue EMAIL=you@example.com
+	scripts/tls-init.sh $(STEP) $(EMAIL)
+{%- endif %}
+
+{%- if not use_fastapi %}
+seed: ## Create demo users for local development (prints the password)
+	$(DCDEV) run --rm backend python manage.py seed_demo
+{%- endif %}
 
 audit: ## Dependency vulnerability scan
 	$(DCDEV) run --rm --no-deps backend pip-audit -r requirements.txt

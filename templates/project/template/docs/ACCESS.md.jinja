@@ -1,0 +1,24 @@
+# {{ project_name }} — Access list
+
+Who and what has access to which system, for handover and offboarding (stage 12). **No
+secrets here**: only where credentials live, such as the vault and item name.
+
+| System | Purpose | Who has access | Role | Credential location | Last reviewed |
+|---|---|---|---|---|---|
+| Server (SSH) | Production host | | | | |
+| GitHub repository | Code, CI, releases | | | | |
+| GitHub Container Registry | Release images | | | | |
+| DNS | `{{ domain }}` | | | | |
+{%- if use_keycloak %}
+| Keycloak admin | Users and realm | | | | |
+{%- endif %}
+| Grafana | Dashboards and alerts | | | | |
+| Backup storage | Off-site copies | | | | |
+| Error tracking (Sentry) | Application errors | | | | |
+| External uptime check | Availability alerts | | | | |
+
+## When someone leaves
+
+1. Remove them from every row above.
+2. Rotate any credential they could read.
+3. Record the date in the last column.

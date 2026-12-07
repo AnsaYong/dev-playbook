@@ -68,3 +68,10 @@ use_keycloak:
   type: bool
   help: Use Keycloak (OIDC) for authentication?
   default: false
+
+use_tls:
+  type: bool
+  help: >-
+    Terminate HTTPS in Nginx with Let's Encrypt certificates that renew automatically? Answer
+    no if TLS is handled in front of this project (client load balancer, internal CA).
+  default: false

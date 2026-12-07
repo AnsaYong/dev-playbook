@@ -5,6 +5,10 @@ global:
 rule_files:
   - /etc/prometheus/alerts.yml
 
+# Extra scrape jobs that exist only for some answers (monitoring/extra/).
+scrape_config_files:
+  - /etc/prometheus/extra/*.yml
+
 alerting:
   alertmanagers:
     - static_configs:
@@ -24,3 +28,6 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ["localhost:9090"]
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]

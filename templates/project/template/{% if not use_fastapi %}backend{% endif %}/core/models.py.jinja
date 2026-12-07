@@ -1,0 +1,30 @@
+"""Models. Add your own here; AuditEvent is the append-only audit log (stage 08)."""
+
+from django.db import models
+
+
+class AuditEvent(models.Model):
+    """Who did what, when. Rows are never changed or removed: a database trigger refuses it.
+
+    Written through ``core.audit.record``. Logins, failed logins and group or permission
+    changes are recorded automatically (``core/signals.py``). Record exports and other
+    sensitive actions yourself where they happen.
+    """
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    action = models.CharField(max_length=64, db_index=True)
+    actor_id = models.BigIntegerField(null=True, blank=True)
+    actor_username = models.CharField(max_length=150, blank=True)
+    target = models.CharField(max_length=255, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+{%- if multi_tenant %}
+    # Operator-facing: not protected by row-level security. Do not expose it through the API.
+    tenant_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+{%- endif %}
+    detail = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    def __str__(self) -> str:
+        return f"{self.created_at:%Y-%m-%d %H:%M:%S} {self.action} {self.actor_username}"

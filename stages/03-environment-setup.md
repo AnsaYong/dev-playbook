@@ -28,7 +28,8 @@ Staging is optional for internal tools; mandatory once an external client is liv
 
 - [ ] `make up` works on a clean clone with only Docker installed
 - [ ] `.env.example` lists every variable with a safe dummy value and a comment
-- [ ] Seed command creates a demo tenant + users (`python manage.py seed_demo`)
+- [ ] Demo data for local development: Django ships `make seed` (demo users, development only);
+      add your own seed once the project has models, and a demo tenant once it has a tenant model
 - [ ] README "Quick start" tested by actually following it
 - [ ] Editor config committed (`.editorconfig`), pre-commit installed
 

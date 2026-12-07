@@ -1,0 +1,68 @@
+import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import DatabaseError, transaction
+
+from core import audit
+from core.models import AuditEvent
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def user():
+    return get_user_model().objects.create_user("alice", password="pw-for-tests-only")  # noqa: S106
+
+
+def test_login_and_logout_are_recorded(client, user):
+    client.force_login(user)
+    client.logout()
+    actions = list(AuditEvent.objects.values_list("action", flat=True))
+    assert "login" in actions
+    assert "logout" in actions
+
+
+def test_failed_login_is_recorded_without_the_password(client, user):
+    client.post("/admin/login/", {"username": "alice", "password": "wrong-guess"})
+    event = AuditEvent.objects.get(action="login.failed")
+    assert event.detail == {"username": "alice"}
+    assert "wrong-guess" not in str(event.detail)
+
+
+def test_permission_changes_are_recorded(user):
+    group = Group.objects.create(name="editors")
+    user.groups.add(group)
+    event = AuditEvent.objects.get(action="permissions.add")
+    assert event.target == f"user:{user.pk}"
+    assert event.detail["ids"] == [group.pk]
+
+
+def test_record_stores_actor_and_detail(user):
+    audit.record("export.samples", actor=user, target="samples", rows=12)
+    event = AuditEvent.objects.get(action="export.samples")
+    assert (event.actor_username, event.target, event.detail) == ("alice", "samples", {"rows": 12})
+
+
+def test_events_cannot_be_changed_or_deleted():
+    event = audit.record("probe")
+    with pytest.raises(DatabaseError), transaction.atomic():
+        AuditEvent.objects.filter(pk=event.pk).update(action="edited")
+    with pytest.raises(DatabaseError), transaction.atomic():
+        AuditEvent.objects.filter(pk=event.pk).delete()
+    assert AuditEvent.objects.get(pk=event.pk).action == "probe"
+
+
+def test_seed_demo_creates_users_once(settings, capsys):
+    settings.DEBUG = True  # pytest-django turns DEBUG off for tests
+    call_command("seed_demo")
+    call_command("seed_demo")
+    assert get_user_model().objects.filter(username__startswith="demo-").count() == 2
+    assert "already exist" in capsys.readouterr().out
+
+
+def test_seed_demo_refuses_outside_debug(settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError):
+        call_command("seed_demo")

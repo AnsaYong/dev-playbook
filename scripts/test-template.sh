@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Prove one template variant works end to end (roadmap phase 1). Needs Docker, Compose, copier.
-# Usage: scripts/test-template.sh <django|fastapi> <multi_tenant: true|false> <keycloak: true|false>
+# Usage: scripts/test-template.sh <django|fastapi> <multi_tenant: true|false> <keycloak: true|false> [tls: true|false]
 # Set KEEP=1 to leave the stack and the rendered project behind for debugging.
 set -euo pipefail
 
-FRAMEWORK="${1:?framework}"; MT="${2:?multi_tenant}"; KC="${3:?use_keycloak}"
+FRAMEWORK="${1:?framework}"; MT="${2:?multi_tenant}"; KC="${3:?use_keycloak}"; TLS="${4:-false}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="pbtest-$FRAMEWORK-mt$MT-kc$KC"
+[[ "$TLS" == "true" ]] && NAME="$NAME-tls"
 WORK="$(mktemp -d)"
 APP="$WORK/$NAME"
+# The Makefile exports these for real users; the dev containers run as them (Linux bind mounts).
+export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
 export HTTP_PORT="${HTTP_PORT:-18080}"
+export HTTPS_PORT="${HTTPS_PORT:-18443}"
 REGISTRY_PORT="${REGISTRY_PORT:-15055}"
 
 step() { printf '\n=== [%s] %s\n' "$NAME" "$*"; }
@@ -46,11 +50,16 @@ fi
 # --vcs-ref=HEAD plus a dirty tree means copier renders what is on disk now.
 copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d project_name="$NAME" -d project_slug="$(echo "$NAME" | tr '[:upper:]' '[:lower:]')" \
-  -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" \
+  -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
+for f in docs/BRIEF.md docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+  frontend/package-lock.json frontend/eslint.config.js; do
+  [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
+done
+! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
 sed -e 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' \
-    -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" \
+    -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" -e "s/^HTTPS_PORT=.*/HTTPS_PORT=$HTTPS_PORT/" \
     -e "s#^REGISTRY=.*#REGISTRY=localhost:$REGISTRY_PORT/pbtest#" .env.example > .env
 set -a; # shellcheck disable=SC1091
 source .env; set +a
@@ -72,7 +81,18 @@ make lint
 make test
 dcdev down -v >/dev/null 2>&1
 
+step "dev stack: frontend installs from the lockfile, nothing is root-owned, uploads can be written"
+dcdev up -d frontend
+curl -fsS --retry 120 --retry-delay 5 --retry-all-errors -o /dev/null http://localhost:5173/
+# Files only: Docker itself creates the empty mount-point folders (node_modules, media) as root on Linux.
+[[ -z "$(find frontend backend -user root -not -type d 2>/dev/null | head -1)" ]] \
+  || { echo "root-owned files in the project:" >&2; find frontend backend -user root -not -type d >&2; exit 1; }
+dcdev run --rm --no-deps backend sh -c 'mkdir -p "$MEDIA_ROOT" && touch "$MEDIA_ROOT/probe"'
+dcdev down -v >/dev/null 2>&1
+
 step "boot the production-like stack"
+# With TLS, nginx cannot start before a certificate exists (on a server: before the first deploy).
+[[ "$TLS" == "true" ]] && scripts/tls-init.sh dummy
 dc build --quiet backend nginx
 dc up -d --wait db
 dc run --rm migrate
@@ -89,6 +109,25 @@ step "app role cannot bypass row-level security"
 [[ "$(app_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")" == "f" ]]
 ! app_sql "CREATE TABLE should_not_exist (id int)" 2>/dev/null
 
+if [[ "$TLS" == "true" ]]; then
+  step "TLS: https serves with HSTS, http redirects, nginx config is valid, certbot renewal runs"
+  curl -fsSk "https://localhost:$HTTPS_PORT/health/ready" >/dev/null
+  curl -sSkI "https://localhost:$HTTPS_PORT/" | grep -qi '^strict-transport-security'
+  [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$HTTP_PORT/")" == "301" ]]
+  curl -fsS "http://localhost:$HTTP_PORT/health/ready" >/dev/null   # health checks stay on plain http
+  dc exec -T nginx nginx -t
+  # The temporary certificate is not certbot's, so there is nothing to renew: this proves the
+  # command in the certbot service runs. Real renewal needs a public domain and is not tested.
+  renew_out="$(dc run --rm --no-deps --entrypoint certbot certbot renew --dry-run 2>&1)" \
+    || { echo "$renew_out" >&2; exit 1; }
+  grep -q "No simulated renewals" <<<"$renew_out" || { echo "$renew_out" >&2; exit 1; }
+fi
+
+if [[ -n "${E2E:-}" ]]; then
+  step "browser smoke test (Playwright)"
+  make e2e
+fi
+
 step "metrics exporter connects with a statistics-only role"
 dc --profile monitoring up -d postgres-exporter
 dc exec -T backend curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null \
@@ -96,6 +135,79 @@ dc exec -T backend curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /d
 dc exec -T backend curl -fsS http://postgres-exporter:9187/metrics | grep -x "pg_up 1"
 [[ "$(admin_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = 'monitor'")" == "f" ]]
 dc --profile monitoring rm -sf postgres-exporter >/dev/null
+
+step "monitoring: targets are scraped, rules evaluate, dashboard loads and its queries run"
+MON="postgres-exporter cadvisor prometheus alertmanager grafana"
+[[ "$TLS" == "true" ]] && MON="$MON blackbox"
+# node-exporter needs the host's root filesystem as a shared mount, which Docker Desktop on macOS lacks.
+NODE=yes; [[ "$(uname)" == "Darwin" ]] && NODE=no
+[[ "$NODE" == "yes" ]] && MON="$MON node-exporter"
+mkdir -p .metrics   # as make monitoring and lib.sh do; otherwise Docker creates it as root
+dc --profile monitoring up -d $MON
+python3 - "$TLS" "$NODE" <<'PYEND'
+import base64, json, os, sys, time, urllib.parse, urllib.request
+
+tls = sys.argv[1] == "true"
+node = sys.argv[2] == "yes"
+
+
+def get(url, auth=None):
+    req = urllib.request.Request(url)
+    if auth:
+        req.add_header("Authorization", "Basic " + base64.b64encode(auth.encode()).decode())
+    with urllib.request.urlopen(req, timeout=10) as response:
+        return json.load(response)
+
+
+def prom(path):
+    return get("http://localhost:9090/api/v1/" + path)
+
+
+wanted = {"backend", "postgres", "cadvisor", "prometheus"}
+wanted |= {"tls"} if tls else set()
+wanted |= {"node"} if node else set()
+deadline = time.time() + 240
+while True:
+    try:
+        up = {t["labels"]["job"]: t["health"] for t in prom("targets")["data"]["activeTargets"]}
+        rules = [r for g in prom("rules")["data"]["groups"] for r in g["rules"]]
+        ready = (
+            wanted <= {j for j, h in up.items() if h == "up"}
+            and bool(rules)
+            and all(r["health"] != "unknown" for r in rules)
+        )
+    except Exception as exc:
+        ready, up, rules = False, {"error": str(exc)}, []
+    if ready or time.time() > deadline:
+        break
+    time.sleep(5)
+missing = sorted(wanted - {j for j, h in up.items() if h == "up"})
+assert not missing, f"targets not up: {missing} (all: {up})"
+bad = [r["name"] + ": " + r.get("lastError", "") for r in rules if r["health"] != "ok"]
+assert not bad, f"rules failing: {bad}"
+print(f"{len(rules)} rules evaluate; targets up: {sorted(wanted)}")
+
+auth = "admin:" + os.environ["GRAFANA_ADMIN_PASSWORD"]
+deadline = time.time() + 90
+while True:
+    try:
+        found = get("http://localhost:3000/api/search?query=overview", auth)
+    except Exception:
+        found = []
+    if found:
+        break
+    assert time.time() < deadline, "dashboard was not provisioned into Grafana"
+    time.sleep(3)
+print("Grafana dashboard:", found[0]["title"])
+
+dash = json.load(open("monitoring/grafana/dashboards/app.json"))
+for panel in dash["panels"]:
+    for target in panel["targets"]:
+        result = prom("query?query=" + urllib.parse.quote(target["expr"]))
+        assert result["status"] == "success", f"{panel['title']}: {result}"
+print(f"{len(dash['panels'])} dashboard panels: every query is valid")
+PYEND
+dc --profile monitoring rm -sf prometheus alertmanager grafana cadvisor node-exporter blackbox >/dev/null 2>&1 || true
 
 step "cross-tenant isolation on the booted stack"
 # Created by the migrator, exactly as a real migration would.
@@ -132,6 +244,7 @@ app_sql "INSERT INTO stray DEFAULT VALUES" >/dev/null
 
 step "deploy: first release on an empty server"
 dc down -v >/dev/null 2>&1
+[[ "$TLS" == "true" ]] && scripts/tls-init.sh dummy   # as on a real server: certificate, then first deploy
 docker run -d --name "$NAME-registry" -p "127.0.0.1:$REGISTRY_PORT:5000" registry:2 >/dev/null
 release() { APP_TAG="$1" dc build --quiet backend nginx; APP_TAG="$1" dc push --quiet backend nginx; }
 running_tag() { docker inspect --format '{{.Config.Image}}' "$(dc ps -q backend)" | sed 's/.*://'; }
@@ -146,23 +259,21 @@ expect_live v1.0.0
 
 step "deploy: a release that adds a migration"
 if [[ "$FRAMEWORK" == "django" ]]; then
-  mkdir -p backend/core/migrations
-  touch backend/core/migrations/__init__.py
-  cat > backend/core/migrations/0001_release_marker.py <<'EOF'
+  cat > backend/core/migrations/0002_release_marker.py <<'EOF'
 from django.db import migrations
 
 
 class Migration(migrations.Migration):
-    dependencies = []
+    dependencies = [("core", "0001_audit_event")]
     operations = [migrations.RunSQL("CREATE TABLE release_marker (id int)")]
 EOF
   ENTRYPOINT_FILE=backend/config/wsgi.py
 else
-  cat > backend/migrations/versions/0002_release_marker.py <<'EOF'
+  cat > backend/migrations/versions/0003_release_marker.py <<'EOF'
 from alembic import op
 
-revision = "0002"
-down_revision = "0001"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 
@@ -185,11 +296,14 @@ expect_live v1.0.0
 step "deploy: a release that crashes is rolled back automatically"
 echo 'raise RuntimeError("broken release")' >> "$ENTRYPOINT_FILE"
 release v1.2.0
+started=$SECONDS
 if scripts/deploy.sh v1.2.0; then
   echo "deploy of a broken release reported success" >&2
   exit 1
 fi
 expect_live v1.0.0
+echo "rolled back in $((SECONDS - started)) s"
+(( SECONDS - started < 240 )) || { echo "rollback took too long" >&2; exit 1; }
 
 step "make targets use the deployed tag, not the one in .env"
 [[ "$(printf 'print-tag:\n\t@echo $$APP_TAG\n' | make -s -f Makefile -f - print-tag)" == "v1.0.0" ]]

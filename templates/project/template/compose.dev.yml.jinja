@@ -14,6 +14,7 @@ services:
     image: local/{{ project_slug }}-dev-backend
     environment:
       HOME: /tmp
+      MEDIA_ROOT: /app/.dev-media   # the media volume is root-owned; this folder is yours
 {%- if use_fastapi %}
       APP_DEBUG: "true"
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
@@ -35,6 +36,7 @@ services:
     image: local/{{ project_slug }}-dev-backend
     environment:
       HOME: /tmp
+      MEDIA_ROOT: /app/.dev-media   # the media volume is root-owned; this folder is yours
 {%- if use_fastapi %}
       APP_DEBUG: "true"
 {%- else %}
@@ -52,6 +54,7 @@ services:
     env_file: .env
     environment:
       HOME: /tmp
+      MEDIA_ROOT: /app/.dev-media   # the media volume is root-owned; this folder is yours
       POSTGRES_USER: ${DB_ADMIN_USER}
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD}
 {%- if use_fastapi %}
@@ -68,14 +71,19 @@ services:
   frontend:
     image: node:22-alpine
     working_dir: /src
-    command: ["sh", "-c", "npm install && npm run dev"]
+    # Install only when package-lock.json changed. npm ci never writes to the mounted folder, so
+    # nothing root-owned appears in frontend/ on Linux.
+    command: ["sh", "-c", "[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund; exec npm run dev"]
     environment:
       VITE_API_PROXY: http://backend:8000
     volumes:
       - ./frontend:/src
-      - /src/node_modules
+      - node_modules:/src/node_modules
     ports: ["127.0.0.1:5173:5173"]
     depends_on: [backend]
 
   nginx:
     profiles: [prod-only]
+
+volumes:
+  node_modules:

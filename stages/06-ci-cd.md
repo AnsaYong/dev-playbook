@@ -9,9 +9,11 @@ deploys are one command and reversible.
 push / PR
   ├─ lint      : ruff, eslint, gitleaks
   ├─ backend   : Postgres service → migrations check → pytest + coverage
-  ├─ frontend  : npm ci → build (→ vitest)
+  ├─ frontend  : npm ci → eslint, prettier check → build → vitest
+  ├─ e2e       : Playwright smoke test against the Compose stack (`make e2e`)
   └─ security  : pip-audit, npm audit (high+), Trivy image scan
 tag vX.Y.Z on main
+  ├─ gate      : refuse unless the commit is on main and its CI run is green
   └─ build & push images → GHCR (tag = version + sha)
 ```
 
@@ -21,8 +23,8 @@ Client/employer VMs are usually not reachable from GitHub, so the default is
 **pull-based deploy**:
 
 1. On the server: `make deploy TAG=v1.4.0` (wraps `scripts/deploy.sh`).
-2. Script: pre-deploy backup → pull images → run migrations → `up -d` → health check →
-   on failure, roll back to the previous tag automatically.
+2. Script: pre-deploy backup → pull images → run migrations → `up -d` → health check
+   (`HEALTH_TIMEOUT`, default 120 s) → on failure, roll back to the previous tag automatically.
 3. Previous tag recorded in `.deploy/previous_tag`; `make rollback` restores it. A rollback
    does not run or reverse migrations.
 
@@ -31,7 +33,8 @@ same script. Same script either way — never two deploy paths.
 
 ## Rules
 
-- No deploy without green CI on that exact commit.
+- No deploy without green CI on that exact commit. The release workflow enforces this: it
+  fails for a tag that is not on `main`, or whose commit has no completed, green CI run.
 - Migrations must be backward compatible with the previous app version (enables rollback).
 - Deploy windows: avoid Fridays after 14:00 and the day before leave.
 - Every production deploy is a git tag; no deploying branches.

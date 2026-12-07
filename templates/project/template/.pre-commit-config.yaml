@@ -15,6 +15,15 @@ repos:
       - id: ruff
         args: [--fix]
       - id: ruff-format
+  - repo: local
+    hooks:
+      # Needs `npm ci` once in frontend/. CI runs the same two commands.
+      - id: frontend-lint
+        name: frontend lint and format
+        entry: sh -c 'cd frontend && npm run lint --silent && npm run format:check --silent'
+        language: system
+        files: ^frontend/
+        pass_filenames: false
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.21.2
     hooks:

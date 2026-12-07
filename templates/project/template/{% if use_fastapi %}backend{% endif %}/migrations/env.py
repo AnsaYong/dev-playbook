@@ -3,10 +3,11 @@
 from alembic import context
 from sqlalchemy import create_engine
 
+from app import audit  # noqa: F401  (a module that defines models: autogenerate must see it)
 from app.config import settings
 from app.db import Base
 
-# Import every module that defines models here so autogenerate can see them, e.g.:
+# Import every other module that defines models here too, e.g.:
 # from app.models import sample  # noqa: F401
 
 target_metadata = Base.metadata

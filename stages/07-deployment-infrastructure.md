@@ -35,7 +35,13 @@ Backups: cron → scripts/backup.sh → local volume + off-site copy
 
 ## TLS
 
-- Public hostname: Let's Encrypt via certbot (or Caddy if Nginx not required).
+- Public hostname: Let's Encrypt via certbot (or Caddy if Nginx not required). Answering yes to
+  the template's `use_tls` question adds HTTPS to Nginx, a `certbot` service that renews
+  certificates twice a day, and a `CertExpiring` alert. Order on a new server:
+  `make tls-init STEP=dummy`, then the first `make deploy`, then
+  `make tls-init STEP=issue EMAIL=you@example.com`. Real certificates are rate limited, so
+  rehearse with `scripts/tls-init.sh issue you@example.com --staging` first (browsers do not
+  trust staging certificates).
 - Internal-only hostname: client's internal CA cert; record expiry date and set an alert 30 days before.
 
 ## Deviate when
