@@ -10,6 +10,8 @@ NAME="pbtest-$FRAMEWORK-mt$MT-kc$KC"
 [[ "$TLS" == "true" ]] && NAME="$NAME-tls"
 WORK="$(mktemp -d)"
 APP="$WORK/$NAME"
+# The Makefile exports these for real users; the dev containers run as them (Linux bind mounts).
+export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
 export HTTP_PORT="${HTTP_PORT:-18080}"
 export HTTPS_PORT="${HTTPS_PORT:-18443}"
 REGISTRY_PORT="${REGISTRY_PORT:-15055}"
