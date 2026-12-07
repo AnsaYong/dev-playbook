@@ -14,7 +14,7 @@ checklist, the project template or an ADR.
 | 0 | Safety: tenant isolation | The app's database role cannot read across tenants | **Done** |
 | 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | **Done**: all 8 variants pass in CI |
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
-| 3 | Operate and learn | One practice incident run end to end | Built; practice incident run once (see its postmortem); **CI run pending** |
+| 3 | Operate and learn | One practice incident run end to end | **Done**: practice incident run once (see its postmortem); CI passed |
 | 4 | Build well | Each topic is in a stage file with a checklist | Not started |
 | 5 | Product and upkeep | Tried on one real project | Not started |
 
@@ -79,12 +79,12 @@ commands, not the workflows, have been run.
 
 | Done | Topic | Suggested default | Alternatives | Stage |
 |---|---|---|---|---|
-| [ ] | Postmortem | Template in `registers/postmortems/` for Sev 1-2; actions as GitHub Issues with due dates | Longer incident log entry; hosted incident tool | 11 |
-| [ ] | Security incident response | Breach runbook including POPIA notification; patch deadlines by severity | Outsourced response retainer | 08, 11 |
-| [ ] | Release management | Release checklist, release notes, client notice | Feature flags; blue-green deploys | 06 |
-| [ ] | Reliability targets | One or two service level objectives with an error budget | Keep only the 99.5% availability target | 00, 09 |
+| [x] | Postmortem | Template in `registers/postmortems/` for Sev 1-2; actions as GitHub Issues with due dates | Longer incident log entry; hosted incident tool | 11 |
+| [x] | Security incident response | Breach runbook including POPIA notification; patch deadlines by severity | Outsourced response retainer | 08, 11 |
+| [x] | Release management | Release checklist, release notes, client notice | Feature flags; blue-green deploys | 06 |
+| [x] | Reliability targets | One or two service level objectives with an error budget | Keep only the 99.5% availability target | 00, 09 |
 
-Built; the boxes are ticked when the pull request's CI run passes.
+Built and merged; CI passed on the pull request.
 
 - Postmortem: `registers/postmortems/TEMPLATE.md`, stage 11 process, incident log kept for Sev 3
   and near-misses. Actions are GitHub Issues: the first postmortem lists four, to be created.
