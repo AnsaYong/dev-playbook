@@ -67,14 +67,21 @@ primary detector, was not part of this drill.
 
 ## Actions
 
-Create each as a GitHub Issue labelled `postmortem` in this repo, with these due dates.
+Each is a GitHub Issue labelled `postmortem` in this repo, with these due dates.
 
 | Action | Issue | Due |
 |---|---|---|
 | Readiness item must say the receiver is filled in and a test alert was *delivered*, not only that an alert test was done (done in this change) | this commit | 2026-12-07 |
-| Make the silent placeholder loud: the deploy script and `make monitoring` warn while `alertmanager.yml` has no active receiver | to create | 2026-12-21 |
-| Extend the drill with a delivery check: a local webhook receiver that must see the alert | to create | 2027-01-18 |
-| Add the crash-loop and full-disk scenarios to the drill | to create | 2027-02-15 |
+| Make the silent placeholder loud: the deploy script and `make monitoring` warn while `alertmanager.yml` has no active receiver | #5 | 2026-12-21 |
+| Extend the drill with a delivery check: a local webhook receiver that must see the alert | #6 | 2027-01-18 |
+| Add the crash-loop and full-disk scenarios to the drill | #7 | 2027-02-15 |
+
+## Where the commands are
+
+The git and GitHub commands for shipping this change (commit, push, open the pull request, watch
+CI, read a failed job's log, create the follow-up issues) are in the maintainer's own cheatsheet,
+`personal/useful-git-commands/git-cheatsheet.md`, under "Ship a branch". That folder is
+git-ignored, so the file exists on the maintainer's machine only.
 
 ## Playbook changes
 
