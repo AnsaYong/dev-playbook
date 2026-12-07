@@ -13,7 +13,7 @@ checklist, the project template or an ADR.
 |---|---|---|---|
 | 0 | Safety: tenant isolation | The app's database role cannot read across tenants | **Done** |
 | 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | **Done**: all 8 variants pass in CI |
-| 2 | Close promises | Every readiness item can be ticked on a generated project | Built; verified locally; **CI run pending** |
+| 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
 | 3 | Operate and learn | One practice incident run end to end | Not started |
 | 4 | Build well | Each topic is in a stage file with a checklist | Not started |
 | 5 | Product and upkeep | Tried on one real project | Not started |
@@ -48,28 +48,28 @@ All verified on every variant in GitHub Actions. What the test does not cover is
 
 ## Phase 2: Close promises
 
-For each: build it, or remove the claim. All items below are **built** and were tested
-locally (see each note). None is ticked until the pull request's CI run passes on every variant.
+For each: build it, or remove the claim. All items below are built, and the pull request's CI run
+passed on all 9 variants plus the docs job (Linux, which found three bugs a Mac run could not).
 
-- [ ] Audit log (stage 08): append-only table with a trigger, `record()`, automatic login and
+- [x] Audit log (stage 08): append-only table with a trigger, `record()`, automatic login and
       permission events in Django; read-only admin. Django and FastAPI, multi-tenant, locally
-- [ ] ESLint and Prettier in hooks and CI (stages 04, 06): ran in the Django and FastAPI runs
-- [ ] Playwright smoke test and Testing Library (stage 05): Django with and without TLS, locally;
+- [x] ESLint and Prettier in hooks and CI (stages 04, 06): ran in the Django and FastAPI runs
+- [x] Playwright smoke test and Testing Library (stage 05): Django with and without TLS, locally;
       the smoke test only covers the starter page, because the template has no login yet
-- [ ] Demo data (stage 03): `make seed` for Django. FastAPI has no user store, so the claim was
+- [x] Demo data (stage 03): `make seed` for Django. FastAPI has no user store, so the claim was
       reworded instead of built
-- [ ] Certificate expiry alert and cAdvisor (stage 09): targets scraped, rules evaluate
-- [ ] Grafana dashboard provisioned from code (stage 09): loaded into Grafana, every query valid
-- [ ] TLS with automated renewal (stage 07): HTTPS, redirect, HSTS and `certbot renew` run,
+- [x] Certificate expiry alert and cAdvisor (stage 09): targets scraped, rules evaluate
+- [x] Grafana dashboard provisioned from code (stage 09): loaded into Grafana, every query valid
+- [x] TLS with automated renewal (stage 07): HTTPS, redirect, HSTS and `certbot renew` run,
       locally. **Not tested:** issuing and renewing a real certificate (needs a public domain)
-- [ ] Release workflow refuses a tag without green CI (stage 06): query tested against this
+- [x] Release workflow refuses a tag without green CI (stage 06): query tested against this
       repo's runs; the workflow itself has not run on GitHub
-- [ ] `BRIEF.md`, `ACCESS.md`, `RISKS.md`, `DEPENDENCIES.md` in the template (stages 01, 12)
-- [ ] git-cliff changelog configuration (stage 04): produced a changelog from this repo's history
-- [ ] Committed `package-lock.json` and kept dependency volume
-- [ ] Faster automatic rollback: FastAPI crash now rolls back in about 140 s (was about 250 s)
-- [ ] File uploads in the dev stack: uploads go to `.dev-media`
-- [ ] The dev frontend no longer writes root-owned files (`npm ci` with a lockfile)
+- [x] `BRIEF.md`, `ACCESS.md`, `RISKS.md`, `DEPENDENCIES.md` in the template (stages 01, 12)
+- [x] git-cliff changelog configuration (stage 04): produced a changelog from this repo's history
+- [x] Committed `package-lock.json` and kept dependency volume
+- [x] Faster automatic rollback: FastAPI crash now rolls back in about 140 s (was about 250 s)
+- [x] File uploads in the dev stack: uploads go to `.dev-media`
+- [x] The dev frontend no longer writes root-owned files (`npm ci` with a lockfile)
 
 Known limits to carry forward: node-exporter cannot run on Docker Desktop for Mac (CI runs it);
 the generated project's own `ci.yml` e2e job and the release gate are written but only their
