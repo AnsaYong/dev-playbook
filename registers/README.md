@@ -1,9 +1,9 @@
 # Registers
 
 A **register** is a living list you keep up to date, as opposed to a stage (guidance) or an
-ADR (a decision frozen in time). This folder holds the playbook's four: the tool inventory,
-the go-live checklist, and the incident log and retro template that feed changes back into
-the playbook.
+ADR (a decision frozen in time). This folder holds the playbook's registers: the tool inventory,
+the go-live checklist, and the incident log, postmortems and retro template that feed changes
+back into the playbook.
 
 ## The registers
 
@@ -11,7 +11,8 @@ the playbook.
 |---|---|---|
 | `tool-inventory.md` | The current default tools, their version policy, licence/cost and owning ADR. Also lists candidate tools to trial. Replaces the old Excel workbook. | An ADR adopts, replaces or drops a tool; reviewed each January |
 | `project-readiness.md` | Go-live checklist (sections A-D, plus E for handover). Each item cites the stage it comes from. | Whenever a stage checklist changes |
-| `incident-log.md` | Blameless record of incidents and near-misses, newest first. Every entry must end in a concrete change. | After each incident |
+| `incident-log.md` | Short blameless record of Severity 3 incidents and near-misses, newest first. Every entry must end in a concrete change. | After each incident |
+| `postmortems/` | One blameless write-up per Severity 1 or 2 incident, from `TEMPLATE.md`. Actions are GitHub Issues with due dates. | Within 3 working days of resolving an incident |
 | `retro-template.md` | Template for a retro at project end or major release. | Copy per retro; improve the template as needed |
 
 ## How they connect

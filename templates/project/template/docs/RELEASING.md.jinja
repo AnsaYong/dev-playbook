@@ -1,0 +1,41 @@
+# {{ project_name }} — Releasing
+
+One page to follow for every production release. The reasoning is in playbook stage 06.
+
+## Before tagging
+
+- [ ] CI is green on `main` (the release workflow refuses a tag whose commit is not green)
+- [ ] `make changelog` reviewed: nothing in it that should not ship
+- [ ] Any migration works with the previous version too (so `make rollback` stays safe)
+- [ ] Not a Friday after 14:00, and not the day before leave
+- [ ] Client told ahead, if they will notice a change or there will be downtime (notice below)
+
+## Release
+
+- [ ] Release notes written for the client: 3-6 lines, what they will notice and what they must do
+- [ ] `git tag vX.Y.Z && git push origin vX.Y.Z`; the release workflow passes
+- [ ] On the server: `make deploy TAG=vX.Y.Z`
+
+## After
+
+- [ ] `https://{{ domain }}/health/ready` answers and one real action in the app works
+- [ ] Grafana error rate looks normal for 15 minutes
+- [ ] Client told it is done, with the release notes
+- [ ] If it rolled back: log it in the playbook's `registers/incident-log.md`
+
+## Client notice
+
+> Subject: {{ project_name }} — update vX.Y.Z on [date]
+>
+> On [date] at [time] we will release an update. [Expected downtime: none / about N minutes.]
+>
+> What you will notice: [one line per visible change].
+> What you need to do: [nothing / ...].
+>
+> If anything looks wrong afterwards, reply to this message or call [number].
+
+## Release history
+
+| Date | Tag | Notes sent | Rolled back? |
+|---|---|---|---|
+| | | | |

@@ -53,7 +53,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
-for f in docs/BRIEF.md docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+for f in docs/BRIEF.md docs/RELEASING.md docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
   frontend/package-lock.json frontend/eslint.config.js; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done

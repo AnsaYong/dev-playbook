@@ -23,7 +23,7 @@ The repo has two halves: **guidance** you read, and a **template** you generate 
 | [`stages/`](stages/) | 13 guidance files, one per lifecycle stage (00 to 12): default choice, why, when to deviate, checklist | You are at that point in a project |
 | [`templates/project/`](templates/project/) | A [Copier](https://copier.readthedocs.io) template that generates a ready-to-run project | Once, at project start |
 | [`adr/`](adr/) | Architecture Decision Records: why each default was chosen | You want the reasoning, or want to change a default |
-| [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, retro template | Go-live, after incidents, at project end |
+| [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, postmortems, retro template | Go-live, after incidents, at project end |
 | [`scripts/`](scripts/) | Template tests, link and glossary checks, and the Word/PDF build. [How and when to test](scripts/README.md) | You changed the playbook, or need an offline copy |
 
 Each folder has its own README with more detail. Unfamiliar abbreviation? See the [Glossary](GLOSSARY.md).
@@ -156,7 +156,8 @@ The generated project already contains the checklist at `docs/READINESS.md`, an 
 Follow the runbook in the project's `docs/RUNBOOK.md` and [`stages/11-operations-incidents.md`](stages/11-operations-incidents.md):
 
 - Merge Dependabot PRs weekly, and keep the scheduled backups and restore tests green.
-- On an incident, handle it, then log it in [`registers/incident-log.md`](registers/incident-log.md) in the playbook repo and fix the stage file that should have prevented it.
+- On an incident, handle it. For Severity 1 or 2 write a [postmortem](registers/postmortems/TEMPLATE.md) in the playbook repo within 3 working days, with each action as a GitHub Issue; for Severity 3 or a near-miss add a line to [`registers/incident-log.md`](registers/incident-log.md). Fix the stage file that should have prevented it. A suspected breach follows the security steps in stage 11, including POPIA notification.
+- Release with the checklist in `docs/RELEASING.md`, and run `scripts/drill-incident.sh` once a year to prove the alerts and recovery steps still work.
 
 ### 12. Hand over or retire (stage 12)
 
@@ -181,7 +182,7 @@ The playbook only helps if it matches what you really do. Updates are event-driv
 
 | Trigger | Action |
 |---|---|
-| Incident or near-miss | Log in `registers/incident-log.md`; change the relevant stage file in the same commit |
+| Incident or near-miss | Postmortem (Sev 1-2) or incident-log line (Sev 3, near-miss); change the relevant stage file in the same commit |
 | Project ends or major release | Run `registers/retro-template.md`; turn each "change" into a commit here |
 | Adopt, replace or drop a tool | Write an ADR; update `registers/tool-inventory.md` and the template |
 | Once a year (January) | Review the tool inventory: drop anything unused, check versions and licence/cost |

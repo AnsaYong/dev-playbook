@@ -33,6 +33,45 @@ The external uptime check is mandatory.
 | CertExpiring | TLS cert < 21 days | warn |
 | PostgresDown | pg_up == 0 for 1 min | page |
 | HighMemory | host memory > 90 % for 10 min | warn |
+| ErrorBudgetBurn | > 3 % of requests are 5xx over 6 h (30 min sustained) | warn |
+
+## Reliability targets (service level objectives)
+
+A service level objective (SLO) is an internal target you measure; the SLA is the promise in the
+contract. Set the SLOs equal to or tighter than the SLA, and keep only two so that they actually
+get looked at. The *error budget* is the amount of failure the target allows: while budget is
+left you can ship; when it is gone you stop and fix reliability.
+
+| SLO | Target (per calendar month) | Error budget | Measured by |
+|---|---|---|---|
+| Availability | 99.5 % of the external checks of `/health/ready` succeed | ≈ 3.6 h of failed checks | The external uptime service's monthly report |
+| Successful requests | 99 % of responses are not 5xx | 1 % of requests | Prometheus (query below) |
+
+If the contract has no availability figure, use these numbers as the SLA you offer. If it has
+one, change the first row to match.
+
+```
+# Share of requests that failed over the last 30 days (budget: 0.01)
+1 - (sum(increase(<ok-counter>[30d])) / sum(increase(<all-counter>[30d])))
+```
+
+Use the counters from `monitoring/alerts.yml` (`HighErrorRate`): `http_requests_total` for
+FastAPI, `django_http_responses_total_by_status_total` for Django.
+
+**Budget policy**
+
+| Budget spent | What happens |
+|---|---|
+| Under 50 % | Normal releases |
+| 50-100 % | Releases are fixes only; the client is told the target is at risk |
+| Used up | No feature releases until next month; a postmortem names the biggest cause; the client is told |
+
+Planned downtime counts against the availability budget unless the contract excludes it. Review
+both numbers in the monthly alert review (stage 11). The template alerts `ErrorBudgetBurn` when
+more than 3 % of requests failed over the last 6 hours (at that rate the budget lasts about 10 days): a warning for the slow leaks that `HighErrorRate`, which needs 5 % for 5 minutes, does not catch.
+
+**Alternative:** keep only the single availability target, and skip the budget policy. Choose this
+when the contract is silent and the client does not care; write that decision in `docs/RISKS.md`.
 
 ## Checklist
 
@@ -40,4 +79,5 @@ The external uptime check is mandatory.
 - [ ] Grafana dashboard provisioned from code (not hand-built only)
 - [ ] Backup/restore-test success exposed as metrics (textfile collector) and alerted
 - [ ] Sentry DSN set; releases tagged
-- [ ] Alert test performed: stop a container, confirm the alert arrives
+- [ ] SLOs and budget policy written in the project brief; the monthly figures are looked at
+- [ ] Alertmanager receiver filled in, and an alert test performed: stop a container (`scripts/drill-incident.sh` does this) and confirm the message **arrives** on your phone, not only in Alertmanager

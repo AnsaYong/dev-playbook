@@ -5,6 +5,7 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 | Script | What it does | Needs |
 |---|---|---|
 | `test-template.sh` | Generates one template variant and proves it works end to end | Docker (running) with Compose, Copier, `curl` |
+| `drill-incident.sh` | Practice incident: stops the backend of a generated project and times the failure, alert and recovery. Run yearly; see stage 11 | Docker (running) with Compose, Copier, `curl`, Python 3 |
 | `check-links.py` | Documentation checks: fails on a broken relative link, then runs `check-glossary.py` | Python 3, Git |
 | `check-glossary.py` | Fails if a Markdown file uses an abbreviation that `GLOSSARY.md` does not define | Python 3, Git |
 | `build-docs.sh` | Builds the Word and PDF editions | `pandoc` (PDF also needs LibreOffice or XeLaTeX) |

@@ -21,6 +21,21 @@ groups:
         labels: { severity: page }
         annotations: { summary: "More than 5% of responses are 5xx" }
 
+      # Error budget (playbook stage 09): a 99% success objective, so a 3% failure rate over
+      # 6 hours would use up the month's budget in about 10 days.
+      - alert: ErrorBudgetBurn
+        expr: |
+{%- if use_fastapi %}
+          sum(rate(http_requests_total{status="5xx"}[6h]))
+            / clamp_min(sum(rate(http_requests_total[6h])), 1e-9) > 0.03
+{%- else %}
+          sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[6h]))
+            / clamp_min(sum(rate(django_http_responses_total_by_status_total[6h])), 1e-9) > 0.03
+{%- endif %}
+        for: 30m
+        labels: { severity: warn }
+        annotations: { summary: "More than 3% of responses were 5xx over the last 6 hours (error budget burning)" }
+
       - alert: PostgresDown
         expr: pg_up == 0
         for: 1m
