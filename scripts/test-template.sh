@@ -82,8 +82,9 @@ dcdev down -v >/dev/null 2>&1
 step "dev stack: frontend installs from the lockfile, nothing is root-owned, uploads can be written"
 dcdev up -d frontend
 curl -fsS --retry 120 --retry-delay 5 --retry-all-errors -o /dev/null http://localhost:5173/
-[[ -z "$(find frontend backend -user root -not -path '*/node_modules/*' 2>/dev/null | head -1)" ]] \
-  || { echo "root-owned files in the project:" >&2; find frontend backend -user root >&2; exit 1; }
+# Files only: Docker itself creates the empty mount-point folders (node_modules, media) as root on Linux.
+[[ -z "$(find frontend backend -user root -not -type d 2>/dev/null | head -1)" ]] \
+  || { echo "root-owned files in the project:" >&2; find frontend backend -user root -not -type d >&2; exit 1; }
 dcdev run --rm --no-deps backend sh -c 'mkdir -p "$MEDIA_ROOT" && touch "$MEDIA_ROOT/probe"'
 dcdev down -v >/dev/null 2>&1
 
