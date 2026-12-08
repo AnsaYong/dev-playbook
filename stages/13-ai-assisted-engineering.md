@@ -116,3 +116,9 @@ with the files it names, `.claude/settings.json`, and a passing `make check-agen
 ## Tools
 
 Claude Code. `make check-agent` (plain shell, no AI).
+
+**Settings reference.** The full list of keys for `.claude/settings.json` is the published schema,
+<https://json.schemastore.org/claude-code-settings.json> (the same file is at
+`https://www.schemastore.org/claude-code-settings.json`). Both settings files in this playbook
+start with a `"$schema"` line pointing at it, so an editor validates and completes the keys as you
+type. To check a file without an editor, validate it against the schema with any JSON Schema tool.
