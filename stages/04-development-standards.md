@@ -29,7 +29,7 @@ habits, from cheapest to most expensive:
    editor hides.
 2. **Automated review on every PR:** ruff, ESLint, tests, gitleaks, dependency audit, image scan
    and the API compatibility check (all in CI). An AI review of the diff is a useful extra second
-   opinion; treat it as advice, never as a gate or as a substitute for step 1.
+   opinion (`/self-review`, set up in stage 13); treat it as advice, never as a gate or as a substitute for step 1.
 3. **Sleep on a risky change.** If the "risky change" box is ticked (authentication, permissions,
    tenant isolation, a data-destroying migration, personal data or uploads, deploy or backup
    scripts), do not merge on the day you wrote it. Re-read it the next morning.

@@ -8,6 +8,7 @@ handover. This is where the "what do I do by default, and why" lives. The other 
 
 - **Starting a project:** read `00` first (its rules win any conflict), then go in order.
 - **Mid-project:** jump to the stage you are in, do its checklist.
+- **Working with an AI agent:** `13` applies from stage 03 onward, whatever stage you are in.
 - **Something went wrong:** find the stage that should have prevented it and change that
   file in the same commit as the incident log entry.
 

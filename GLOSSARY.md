@@ -15,6 +15,9 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | ADR | Architecture Decision Record | Short dated note recording one decision, its alternatives and consequences. Never edited after acceptance, only superseded | `adr/`, all stages |
 | NFR | Non-Functional Requirement | *How well* and *under what constraints* a system must work (hosting, security, availability, volume), as opposed to *what* it does | 01, 02 |
 | SLA | Service Level Agreement | Contracted promise to a client: uptime, response times to incidents | 11, readiness |
+| FILL | (marker, not an abbreviation) | Placed in generated files where only you can write the text. `make check-agent ARGS=--final` fails while one is left | 13 |
+| DONE | Completion status | The agent's last line when the work is complete, verified and documented. The others: DONE_WITH_CONCERNS, BLOCKED, NEEDS_CONTEXT | 13 |
+| BLOCKED | Completion status | The agent cannot proceed, and says what blocks it and what it tried | 13 |
 | SBOM | Software Bill of Materials | A machine-readable list of every package inside an image, so "are we running the affected version?" is a search, not a hunt. Written as CycloneDX by `make sbom` | 06, 08 |
 | SLO | Service Level Objective | Internal reliability target you measure (for example 99.5 % availability a month). Equal to or tighter than the SLA. The failure it allows is the *error budget* | 00, 09 |
 | LOI | Letter of Intent | Written, non-binding commitment from a prospective client; evidence of demand | 01 |

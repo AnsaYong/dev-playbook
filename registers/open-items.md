@@ -28,4 +28,6 @@ exercises it, and say so in the commit.
 | The starter load test covers the home page and health check only | The API is rate limited to 20 requests per second per address; each project adds its own journeys |
 | node-exporter on Docker Desktop for Mac | Cannot run there; CI runs it |
 | The dev frontend still runs as root | It uses a named volume for `node_modules` |
+| The agent files (`CLAUDE.md`, `.claude/commands`, `settings.json`) have never been used in a live session on a generated project | The playbook's CI checks that they render, parse and name only real files; whether the rules and commands work well is learned in the real-project trial |
+| `make check-agent` checks that references exist, not that a rule is right or enforced | A reviewer still reads each "Never" rule and its enforcement |
 | The Playwright image tag must match the `@playwright/test` version | Bumped by hand; a mismatch fails the e2e job |

@@ -53,7 +53,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
-for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
   frontend/package-lock.json frontend/eslint.config.js; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
@@ -75,6 +75,16 @@ app_sql() {
   dc exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" db \
     psql -v ON_ERROR_STOP=1 -h db -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "$1"
 }
+
+step "agent instructions: CLAUDE.md and .claude/ match the repository, and a stale reference is caught"
+python3 -c "import json; json.load(open('.claude/settings.json'))"
+scripts/check-claude-md.sh
+must_fail scripts/check-claude-md.sh --final          # a fresh project still has FILL markers
+cp CLAUDE.md "$WORK/CLAUDE.md.orig"
+printf '\nSee `docs/NO_SUCH_FILE.md` and run `make no-such-target`.\n' >> CLAUDE.md
+must_fail scripts/check-claude-md.sh                  # references to things that do not exist
+cp "$WORK/CLAUDE.md.orig" CLAUDE.md
+scripts/check-claude-md.sh
 
 step "lint and tests (dev image, PostgreSQL 16)"
 dcdev build --quiet test

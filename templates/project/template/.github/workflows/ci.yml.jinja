@@ -20,6 +20,8 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version-file: backend/.python-version }
+      - name: Agent instructions still match the repository
+        run: scripts/check-claude-md.sh
       - run: pip install ruff
       - run: ruff check backend && ruff format --check backend
       - uses: gitleaks/gitleaks-action@v2
