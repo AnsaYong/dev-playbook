@@ -8,12 +8,16 @@ Project: ________  Owner: ________  Target go-live: ________
 ## A. Foundations
 - [ ] Brief, success metric, data classification, tenancy model agreed (stage 01)
 - [ ] Architecture + trust boundaries documented; deviations have ADRs (02)
+- [ ] Threat model filled in; every gap is a story (02, 08)
+- [ ] Milestones with appetites in the brief; stories follow the issue template (01)
 - [ ] `make up` works from clean clone; `.env.example` complete (03)
 - [ ] Branch protection on `main`; CI required (04, 06)
 
 ## B. Quality
 - [ ] Tests run in CI on Postgres; tenant-isolation tests green (05)
-- [ ] E2E smoke for login + one core workflow (05)
+- [ ] E2E smoke for login + one core workflow; axe accessibility check passes on every screen, and each main screen was walked with the keyboard (05)
+- [ ] Latency budget agreed; `make loadtest` meets it at expected peak × 3; capacity figure recorded (05)
+- [ ] API changes since go-live are additive, or follow the deprecation policy (04)
 - [ ] Deploy script with auto-rollback; rollback tested once (06)
 - [ ] Dependabot enabled (06)
 

@@ -15,7 +15,7 @@ checklist, the project template or an ADR.
 | 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | **Done**: all 8 variants pass in CI |
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
 | 3 | Operate and learn | One practice incident run end to end | **Done**: practice incident run once (see its postmortem); CI passed |
-| 4 | Build well | Each topic is in a stage file with a checklist | Not started |
+| 4 | Build well | Each topic is in a stage file with a checklist | Built; verified locally; **CI run pending** |
 | 5 | Product and upkeep | Tried on one real project | Not started |
 
 Last updated: 2026-12-04. An item is ticked only once it is verified on every variant it
@@ -109,6 +109,23 @@ Built and merged; CI passed on the pull request.
 | [ ] | Code review when solo | PR self-review plus automated review | Peer swap; paid review for risky changes | 04 |
 | [ ] | API lifecycle | Versioning and deprecation policy; schema diff in CI | Schemathesis; Pact contract tests | 04, 05 |
 | [ ] | Performance and capacity | Latency budget; k6 before go-live | Locust; production monitoring only | 05, 09 |
+
+Built; the boxes are ticked when the pull request's CI run passes.
+
+- Planning and estimation: stage 01 (appetite, milestones, Definition of Ready and Done); the
+  generated project has a user-story issue form and a pull request template.
+- UX and accessibility: stage 01 and 05; an axe check runs inside the Playwright test. Checked to
+  fail on a broken page, not only to pass on the starter. Keyboard and screen-reader passes are
+  manual, and the stage says so.
+- Threat modelling: `docs/THREAT_MODEL.md` in the generated project (STRIDE, pre-filled for this stack).
+- Code review when solo: stage 04 and the pull request template. The AI review is advice only.
+- API lifecycle: policy in stage 04; `scripts/api-diff.sh` (oasdiff) and a CI `api` job on pull
+  requests. Tested for both frameworks: unchanged, additive, removed path and removed field.
+  Both `me` endpoints now have typed responses so the check can see their fields.
+- Performance and capacity: stage 05; `make loadtest` (k6) with a latency and error budget.
+  **Limits:** the starter test only calls the home page and health check (the API is rate limited
+  to 20 requests per second per address), so real journeys must be added per project; the
+  generated project's own CI `api` job is not run by the playbook's CI, only its commands are.
 
 ## Phase 5: Product and upkeep
 

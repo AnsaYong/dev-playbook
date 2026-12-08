@@ -170,6 +170,8 @@ Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md):
 | Start a project | `copier copy --trust <playbook>/templates/project <new-folder>` | anywhere |
 | Run it locally | `make dev` | project repo |
 | Test / lint | `make test` / `make lint` | project repo |
+| Browser, accessibility and load tests | `make e2e` / `make loadtest` | project repo |
+| Check a branch for breaking API changes | `make api-diff BASE=origin/main` | project repo |
 | Release | `git tag vX.Y.Z && git push origin vX.Y.Z` | project repo |
 | Deploy / roll back | `make deploy TAG=vX.Y.Z` / `make rollback` | server |
 | Take a backup / test a restore | `make backup` / `make restore-test` | server |

@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -50,6 +50,16 @@ e2e: ## Browser smoke test against the production-like stack (builds and starts 
 {%- endif %}
 	$(DC) up -d --build --wait backend nginx
 	$(DC) run --rm e2e
+
+loadtest: ## k6 load test against the production-like stack: make loadtest VUS=60 DURATION=2m P95_MS=400
+{%- if use_tls %}
+	scripts/tls-init.sh dummy
+{%- endif %}
+	$(DC) up -d --build --wait backend nginx
+	$(DC) run --rm k6
+
+api-diff: ## Fail on a breaking API change versus another branch: make api-diff BASE=origin/main
+	scripts/api-diff.sh $(or $(BASE),origin/main)
 
 changelog: ## Rebuild CHANGELOG.md from commits; before a release: make changelog TAG=v1.2.0
 	docker run --rm -v "$$PWD:/app" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \

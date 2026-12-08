@@ -53,7 +53,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
-for f in docs/BRIEF.md docs/RELEASING.md docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
   frontend/package-lock.json frontend/eslint.config.js; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
@@ -90,6 +90,29 @@ curl -fsS --retry 120 --retry-delay 5 --retry-all-errors -o /dev/null http://loc
 dcdev run --rm --no-deps backend sh -c 'mkdir -p "$MEDIA_ROOT" && touch "$MEDIA_ROOT/probe"'
 dcdev down -v >/dev/null 2>&1
 
+step "API compatibility: additive passes, a removed field fails, the '!' override passes"
+git init -q && git add -A && git -c user.name=test -c user.email=test@example.com commit -qm base && git branch -M main
+scripts/api-diff.sh main >/dev/null
+if [[ "$FRAMEWORK" == "django" ]]; then
+  python3 - <<'PY'
+p = "backend/core/urls.py"; s = open(p).read()
+open(p, "w").write(s.replace('    path("me/", views.me, name="me"),\n', '    path("me/", views.me, name="me"),\n    path("extra/", views.me, name="extra"),\n'))
+PY
+else
+  printf '\n\n@router.get("/extra")\ndef extra() -> dict[str, str]:\n    return {}\n' >> backend/app/api.py
+fi
+scripts/api-diff.sh main >/dev/null          # a new endpoint is not breaking
+git checkout -q -- .
+if [[ "$FRAMEWORK" == "django" ]]; then
+  sed -i.bak '/is_staff = serializers/d' backend/core/views.py && rm backend/core/views.py.bak
+else
+  sed -i.bak '/    roles: list\[str\]/d; s/, roles=list(principal.roles)//' backend/app/api.py && rm backend/app/api.py.bak
+fi
+! scripts/api-diff.sh main >/dev/null 2>&1   # a removed response field is breaking
+ALLOW_BREAKING=1 scripts/api-diff.sh main >/dev/null
+git checkout -q -- .
+git worktree prune
+
 step "boot the production-like stack"
 # With TLS, nginx cannot start before a certificate exists (on a server: before the first deploy).
 [[ "$TLS" == "true" ]] && scripts/tls-init.sh dummy
@@ -122,6 +145,9 @@ if [[ "$TLS" == "true" ]]; then
     || { echo "$renew_out" >&2; exit 1; }
   grep -q "No simulated renewals" <<<"$renew_out" || { echo "$renew_out" >&2; exit 1; }
 fi
+
+step "performance: the k6 load test meets its latency and error budget (short run)"
+dc run --rm -e VUS=5 -e DURATION=10s k6
 
 if [[ -n "${E2E:-}" ]]; then
   step "browser smoke test (Playwright)"

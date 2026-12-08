@@ -1,0 +1,38 @@
+name: User story
+description: A piece of work with acceptance criteria and a time limit (appetite)
+labels: [story]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: "As a <who>, I want <what> so that <why>."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements. When all are true, the story is done.
+      placeholder: "- [ ] Given ..., when ..., then ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: appetite
+    attributes:
+      label: Appetite
+      description: The most time this is worth, not an estimate. If it will not fit, cut scope, do not extend the time.
+      options: ["half a day", "1 day", "2 days", "3 days (the largest a story may be)"]
+    validations:
+      required: true
+  - type: textarea
+    id: ready
+    attributes:
+      label: Definition of Ready
+      description: Tick when true. Do not start the story before all are.
+      value: |
+        - [ ] Acceptance criteria are written and checkable
+        - [ ] Appetite is set and fits in 3 days (otherwise split it)
+        - [ ] Data and tenancy impact known (new table? personal data? tenant-scoped?)
+        - [ ] Screens, if any, sketched (wireframe, even on paper) and linked
+        - [ ] Dependencies and open questions listed, none blocking

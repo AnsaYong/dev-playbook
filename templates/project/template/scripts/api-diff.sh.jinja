@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# API compatibility check (playbook stage 04). Compares the OpenAPI schema of this checkout with
+# the schema at <base-ref> and fails on a breaking change to the public API.
+#
+#   scripts/api-diff.sh origin/main        (or: make api-diff)
+#
+# A change is breaking when an existing client could stop working: a removed or renamed path or
+# field, a changed type, a new required field, a tighter rule. Adding things is not breaking.
+# To break the API on purpose, put a "!" in the pull request title (feat!: ...) and follow the
+# deprecation policy in stage 04; CI then reports the changes without failing:  ALLOW_BREAKING=1
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+BASE="${1:?usage: scripts/api-diff.sh <base-ref>, for example origin/main}"
+OASDIFF="tufin/oasdiff:v1.42.0"
+WORK="$(mktemp -d)"
+cleanup() { git worktree remove --force "$WORK/base" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+trap cleanup EXIT
+
+git worktree add --detach -q "$WORK/base" "$BASE"
+mkdir "$WORK/out"
+
+# Print the schema of the backend mounted at /app, inside the dev image (no database needed).
+gen() { # <backend directory> <output name>
+{%- if use_fastapi %}
+  docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -v "$1:/app" -v "$WORK/out:/out" backend \
+    sh -c "python -c 'import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))' > /out/$2.json"
+{%- else %}
+  docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -v "$1:/app" -v "$WORK/out:/out" backend \
+    python manage.py spectacular --format openapi-json --file "/out/$2.json"
+{%- endif %}
+}
+
+echo "schema at $BASE"; gen "$WORK/base/backend" base
+echo "schema in this checkout"; gen "$PWD/backend" head
+
+oasdiff() { docker run --rm -v "$WORK/out:/w:ro" "$OASDIFF" "$@"; }
+
+echo; echo "== all changes"
+changes="$(oasdiff changelog /w/base.json /w/head.json --format text || true)"
+echo "${changes:-no changes to the API}"
+
+echo; echo "== breaking changes"
+if report="$(oasdiff breaking /w/base.json /w/head.json --fail-on ERR --format text 2>&1)"; then
+  echo "none"; status=0
+else
+  echo "$report"; status=1
+fi
+
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  { echo "### API changes"; echo '```'; echo "${changes:-none}"; echo '```'
+    [[ $status -ne 0 ]] && { echo "### Breaking"; echo '```'; echo "$report"; echo '```'; }
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
+
+if [[ $status -ne 0 && -n "${ALLOW_BREAKING:-}" ]]; then
+  echo; echo "breaking changes allowed: the pull request title marks them with '!'. Follow the deprecation policy (stage 04)."
+  exit 0
+fi
+exit $status

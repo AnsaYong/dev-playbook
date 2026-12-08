@@ -1,0 +1,57 @@
+# {{ project_name }} — Threat model
+
+One page, written at design time (stage 02) and re-read when a new entry point, integration or
+kind of data is added. It uses STRIDE: for each place where data crosses a boundary, ask what an
+attacker could do under each of six headings. Stage 08 holds the controls this page refers to.
+
+Delete a row only when you can say why it does not apply. Replace every `<...>`.
+
+## 1. What we protect
+
+| Asset | Why it matters | Classification |
+|---|---|---|
+| `<for example: sample results>` | `<impact if leaked or changed>` | confidential / personal |
+| Accounts and sessions | Whoever holds one acts as that user | personal |
+| `.env` secrets and backups | They unlock everything else | confidential |
+
+## 2. Trust boundaries and entry points
+
+```mermaid
+flowchart LR
+    U[Browser / API client] -->|HTTPS| N[Nginx]
+    N --> B["Backend ({{ 'FastAPI' if use_fastapi else 'Django' }})"]
+    B --> D[(PostgreSQL, row-level security)]
+{%- if use_keycloak %}
+    B --> K[Keycloak]
+{%- endif %}
+    O[Operator over SSH] --> H[Host]
+```
+
+Boundaries: internet to Nginx; Nginx to backend; backend to database{% if use_keycloak %}; backend to Keycloak{% endif %}; operator to host.
+Entry points: `<public pages>`, `/api/v1/*`, login, file upload, `<webhooks, integrations>`.
+
+## 3. STRIDE
+
+| | Threat | Where it could happen | What stops it today | Gap or action |
+|---|---|---|---|---|
+| **S**poofing | Someone acts as another user | Login, API tokens{% if use_keycloak %}, Keycloak{% endif %} | {% if use_keycloak %}OIDC via Keycloak, MFA for admins{% else %}`<authentication method>`{% endif %}; login rate limit | `<for example: lock out after N failures>` |
+| **T**ampering | Data or code changed without permission | API writes, uploads, the image registry, backups | Permission checks; append-only audit table; tagged images; encrypted backups | `<>` |
+| **R**epudiation | A user denies an action, or you cannot prove one | Admin actions, exports, permission changes | Audit log records logins and permission changes | Record exports and other sensitive actions where they happen |
+| **I**nformation disclosure | Data seen by the wrong person | Tenant boundary, error messages, logs, backups, `/metrics` | Row-level security, restricted database roles, `/metrics` blocked at Nginx, backups encrypted | `<for example: no personal data in logs>` |
+| **D**enial of service | Service made unavailable | Login, uploads, expensive queries | Nginx and API rate limits, body-size limit, alert on errors | `<for example: pagination limits>` |
+| **E**levation of privilege | A user gains rights they lack | Role checks, admin interface, database role | Least-privilege database roles, permission classes, tests for 401 and 403 | `<>` |
+
+## 4. Abuse cases
+
+Two or three things a motivated attacker would try first, in plain words, and the test or control
+that answers each.
+
+1. `<a user of tenant A guesses an id from tenant B>`: answered by the cross-tenant tests.
+2. `<an upload that is really a script>`: answered by type and size checks, storage outside the web root.
+3. `<>`
+
+## 5. Review log
+
+| Date | Why reviewed | Changes |
+|---|---|---|
+| | First version at design time | |

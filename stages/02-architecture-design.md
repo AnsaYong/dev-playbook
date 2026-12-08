@@ -65,6 +65,20 @@ is needed, because ADR-0006 already covers the choice.
 - `docs/adr/`: project-specific decisions
 - Data model: ERD generated from the schema (Django: `django-extensions graph_models`; FastAPI: from the database), not hand-drawn
 
+## Threat model
+
+Once, at design time, fill in `docs/THREAT_MODEL.md` (generated into each project). It takes under
+an hour and is one page: the assets, the trust boundaries (the diagram you already drew), a STRIDE
+table (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of
+privilege) with what stops each today, and two or three abuse cases in plain words.
+
+Each gap becomes a story. Re-read the page whenever a new entry point, integration or kind of data
+appears, and add a line to its review log. The controls it refers to are in stage 08.
+
+**Alternatives.** OWASP Threat Dragon draws data-flow diagrams and keeps threats in a file, worth it
+when the diagram is large or a client asks for one. Abuse-case stories ("as an attacker, I...")
+inside the issue tracker suit a very small system.
+
 ## Checklist
 
 - [ ] Context + container diagrams drawn
@@ -73,3 +87,4 @@ is needed, because ADR-0006 already covers the choice.
 - [ ] State inventory: every place data is stored (DB, media volume, Keycloak DB) — all must be backed up
 - [ ] External dependencies listed with failure behaviour (what happens if it's down?)
 - [ ] ADR written for anything that departs from the default stack
+- [ ] Threat model (`docs/THREAT_MODEL.md`) filled in; every gap is a story

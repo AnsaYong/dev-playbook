@@ -85,6 +85,21 @@ services:
     depends_on:
       nginx: { condition: service_started }
 
+  # Load test against the stack: `make loadtest`. See loadtest/smoke.js for the knobs.
+  k6:
+    image: grafana/k6:0.55.0
+    profiles: [tools]
+    environment:
+      BASE_URL: {% if use_tls %}https{% else %}http{% endif %}://nginx
+      VUS: ${VUS:-10}
+      DURATION: ${DURATION:-30s}
+      P95_MS: ${P95_MS:-500}
+    volumes:
+      - ./loadtest:/loadtest:ro
+    command: ["run", "/loadtest/smoke.js"]
+    depends_on:
+      nginx: { condition: service_started }
+
   nginx:
     image: ${REGISTRY:-local}/{{ project_slug }}-nginx:${APP_TAG:-local}
     build: { context: ., dockerfile: frontend/Dockerfile, target: prod }

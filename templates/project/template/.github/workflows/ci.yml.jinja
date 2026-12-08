@@ -110,6 +110,19 @@ jobs:
       - if: failure()
         run: docker compose -f compose.yml logs --tail=100
 
+  api:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Throwaway environment file
+        run: sed 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' .env.example > .env
+      - name: Breaking API changes (put "!" in the pull request title to allow one on purpose)
+        env:
+          ALLOW_BREAKING: ${{ contains(github.event.pull_request.title, '!:') && '1' || '' }}
+        run: scripts/api-diff.sh origin/${{ github.base_ref }}
+
   images:
     needs: [lint, backend, frontend]
     runs-on: ubuntu-latest
