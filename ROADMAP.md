@@ -15,10 +15,10 @@ checklist, the project template or an ADR.
 | 1 | Proof: the template is tested | Every template variant renders, boots, tests, backs up and restores in CI | **Done**: all 8 variants pass in CI |
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
 | 3 | Operate and learn | One practice incident run end to end | **Done**: practice incident run once (see its postmortem); CI passed |
-| 4 | Build well | Each topic is in a stage file with a checklist | Built; verified locally; **CI run pending** |
+| 4 | Build well | Each topic is in a stage file with a checklist | **Done**: all 9 CI variants pass (the generated project's own `api` CI job is not exercised; only its commands are) |
 | 5 | Product and upkeep | Tried on one real project | Not started |
 
-Last updated: 2026-12-04. An item is ticked only once it is verified on every variant it
+Last updated: 2026-12-08. An item is ticked only once it is verified on every variant it
 applies to. "Built" means the code exists but that verification is not finished.
 
 ## Phase 0: Safety
@@ -103,12 +103,12 @@ Built and merged; CI passed on the pull request.
 
 | Done | Topic | Suggested default | Alternatives | Stage |
 |---|---|---|---|---|
-| [ ] | Planning and estimation | Milestones, appetite per feature, Definition of Ready and Done | Scrum sprints; Kanban with work limits | 01 |
-| [ ] | UX and accessibility | Wireframes before build; WCAG 2.2 AA, checked with axe | Figma; Lighthouse only | 01, 05 |
-| [ ] | Threat modelling | One-page STRIDE at design time | OWASP Threat Dragon; abuse-case stories | 02, 08 |
-| [ ] | Code review when solo | PR self-review plus automated review | Peer swap; paid review for risky changes | 04 |
-| [ ] | API lifecycle | Versioning and deprecation policy; schema diff in CI | Schemathesis; Pact contract tests | 04, 05 |
-| [ ] | Performance and capacity | Latency budget; k6 before go-live | Locust; production monitoring only | 05, 09 |
+| [x] | Planning and estimation | Milestones, appetite per feature, Definition of Ready and Done | Scrum sprints; Kanban with work limits | 01 |
+| [x] | UX and accessibility | Wireframes before build; WCAG 2.2 AA, checked with axe | Figma; Lighthouse only | 01, 05 |
+| [x] | Threat modelling | One-page STRIDE at design time | OWASP Threat Dragon; abuse-case stories | 02, 08 |
+| [x] | Code review when solo | PR self-review plus automated review | Peer swap; paid review for risky changes | 04 |
+| [x] | API lifecycle | Versioning and deprecation policy; schema diff in CI | Schemathesis; Pact contract tests | 04, 05 |
+| [x] | Performance and capacity | Latency budget; k6 before go-live | Locust; production monitoring only | 05, 09 |
 
 Built; the boxes are ticked when the pull request's CI run passes.
 
