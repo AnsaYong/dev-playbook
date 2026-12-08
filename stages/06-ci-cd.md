@@ -9,8 +9,9 @@ deploys are one command and reversible.
 push / PR
   ├─ lint      : ruff, eslint, gitleaks
   ├─ backend   : Postgres service → migrations check → pytest + coverage
-  ├─ frontend  : npm ci → eslint, prettier check → build → vitest
+  ├─ frontend  : npm ci → eslint + tsc, prettier check → build → vitest
   ├─ e2e       : Playwright smoke test against the Compose stack (`make e2e`)
+  ├─ api (PRs) : breaking-change check (`make api-diff`) and frontend API types current (`make api-types`)
   └─ security  : pip-audit, npm audit (high+), Trivy image scan, SBOM and licence check (`scripts/supply-chain.sh`)
 tag vX.Y.Z on main
   ├─ gate      : refuse unless the commit is on main and its CI run is green

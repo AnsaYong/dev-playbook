@@ -20,19 +20,8 @@ trap cleanup EXIT
 git worktree add --detach -q "$WORK/base" "$BASE"
 mkdir "$WORK/out"
 
-# Print the schema of the backend mounted at /app, inside the dev image (no database needed).
-gen() { # <backend directory> <output name>
-{%- if use_fastapi %}
-  docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -v "$1:/app" -v "$WORK/out:/out" backend \
-    sh -c "python -c 'import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))' > /out/$2.json"
-{%- else %}
-  docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -v "$1:/app" -v "$WORK/out:/out" backend \
-    python manage.py spectacular --format openapi-json --file "/out/$2.json"
-{%- endif %}
-}
-
-echo "schema at $BASE"; gen "$WORK/base/backend" base
-echo "schema in this checkout"; gen "$PWD/backend" head
+echo "schema at $BASE"; scripts/openapi.sh "$WORK/base/backend" "$WORK/out/base.json"
+echo "schema in this checkout"; scripts/openapi.sh "$PWD/backend" "$WORK/out/head.json"
 
 oasdiff() { docker run --rm -v "$WORK/out:/w:ro" "$OASDIFF" "$@"; }
 

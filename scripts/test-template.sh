@@ -54,7 +54,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js; do
+  frontend/package-lock.json frontend/eslint.config.js frontend/tsconfig.json frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
@@ -124,6 +124,23 @@ must_fail scripts/api-diff.sh main   # a removed response field is breaking
 ALLOW_BREAKING=1 scripts/api-diff.sh main >/dev/null
 git checkout -q -- .
 git worktree prune
+
+step "TypeScript: the API types are current, a type error fails lint, and a backend change reaches the frontend as one"
+scripts/api-types.sh --check
+printf 'export const broken: number = "not a number";\n' > frontend/src/broken.ts
+must_fail make lint                       # tsc is part of lint
+rm frontend/src/broken.ts
+# The backend stops returning `username`, which frontend/src/api/types.ts relies on.
+if [[ "$FRAMEWORK" == "django" ]]; then
+  sed -i.bak '/username = serializers/d' backend/core/views.py && rm backend/core/views.py.bak
+else
+  sed -i.bak '/^    username: str$/d' backend/app/api.py && rm backend/app/api.py.bak
+fi
+must_fail scripts/api-types.sh --check    # the committed types are now out of date
+scripts/api-types.sh                      # make api-types
+must_fail make lint                       # ...and tsc names the place that still uses the field
+git checkout -q -- .
+scripts/api-types.sh --check
 
 step "boot the production-like stack"
 # With TLS, nginx cannot start before a certificate exists (on a server: before the first deploy).

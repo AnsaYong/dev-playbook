@@ -26,7 +26,7 @@ Read when reviewing, auditing or hardening. The playbook stage that explains eac
 {%- endif %}
 - **Personal data:** each kind is listed in `docs/PRIVACY.md` with a retention period; none in logs or URLs (08).
 - **Audit:** logins, permission changes and exports are recorded with `record()`; the table is never exposed (08).
-- **API:** typed responses; additive changes only without a new version (04).
+- **API:** typed responses; additive changes only without a new version; the frontend's types are generated from the schema, never written by hand, and `tsc` passes without `any` or `@ts-ignore` (04).
 - **Tests:** integration tests call the API, not the models; a bug fix has a test that failed first (05).
 - **Operations:** a new failure mode has an alert or a line in the runbook "Symptoms" table (09, 11).
 - **Accessibility:** every screen passes the axe check and was walked with a keyboard (05).

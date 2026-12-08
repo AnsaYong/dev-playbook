@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Frontend API types, generated from the backend's OpenAPI schema (playbook stage 04).
+#
+#   scripts/api-types.sh            write frontend/src/api/schema.d.ts      (make api-types)
+#   scripts/api-types.sh --check    fail if the committed file is out of date (CI)
+#
+# The backend is the source of truth. A change to a serializer or response model changes the
+# schema; this turns that into TypeScript, so `tsc` (part of `make lint`) fails in every place the
+# frontend still assumes the old shape. Never edit schema.d.ts by hand.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+TARGET=frontend/src/api/schema.d.ts
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+scripts/openapi.sh backend "$WORK/openapi.json"
+
+# openapi-typescript runs in the frontend dev container (same Node and lockfile as everything
+# else). Only the types go to stdout, so the file is written by the host user, never by root.
+docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -T -v "$WORK:/schema:ro" frontend sh -c \
+  '[ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --no-audit --no-fund >&2
+   npx --no-install openapi-typescript /schema/openapi.json' > "$WORK/schema.d.ts"
+[[ -s "$WORK/schema.d.ts" ]] || { echo "api-types: no types were generated" >&2; exit 1; }
+
+if [[ "${1:-}" == "--check" ]]; then
+  if ! diff -u "$TARGET" "$WORK/schema.d.ts" >&2; then
+    echo "api-types: $TARGET is out of date. Run 'make api-types' and commit the result." >&2
+    exit 1
+  fi
+  echo "API types are up to date"
+else
+  cp "$WORK/schema.d.ts" "$TARGET"
+  echo "wrote $TARGET"
+fi

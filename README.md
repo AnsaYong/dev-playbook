@@ -175,6 +175,7 @@ Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md):
 | Test / lint | `make test` / `make lint` | project repo |
 | Browser, accessibility and load tests | `make e2e` / `make loadtest` | project repo |
 | Check a branch for breaking API changes | `make api-diff BASE=origin/main` | project repo |
+| After changing an API, update the frontend's types | `make api-types`, then fix what `make lint` reports | project repo |
 | Bill of materials and library licence check | `make sbom` | project repo |
 | Check the agent's instructions still match the repo | `make check-agent` (`ARGS=--final` before go-live) | project repo |
 | Export, erase or purge a person's audit rows | `scripts/privacy.sh` (see `docs/PRIVACY.md`) | project server |

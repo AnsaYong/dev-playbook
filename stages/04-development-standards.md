@@ -10,7 +10,7 @@
   automatic changelogs and makes `git log` scannable.
 - **Versioning:** SemVer tags `vX.Y.Z` on releases; Docker images tagged with the git tag and SHA.
 - **Python style:** ruff (lint + format), type hints on public functions; mypy optional.
-- **JS style:** ESLint + Prettier.
+- **Frontend style:** TypeScript with `strict` on, ESLint (typescript-eslint) and Prettier. `npm run lint` is ESLint then `tsc --noEmit`, so a type error fails pre-commit, `make lint` and CI, and `npm run build` type-checks too. `any` and `@ts-ignore` are lint errors: fix the type. Why TypeScript, and the alternatives: [ADR-0009](../adr/0009-typescript-frontend-generated-api-types.md).
 - **Pre-commit hooks:** ruff, ESLint and Prettier (the `frontend/` scripts), trailing whitespace,
   gitleaks (secret scan). Run `npm ci` once in `frontend/` for the JS hook.
 - **Migrations:** one logical change per migration; never edit an applied migration;
@@ -53,6 +53,12 @@ partner system; the more of them are outside your control, the stricter the rule
   v1 responses with `Deprecation: true` and `Sunset: <date>` headers, tell every known caller in
   writing, and keep v1 for at least 90 days (or whatever the contract says). Remove it only after
   the sunset date **and** after the Nginx access log shows no calls to it for two weeks.
+- **The frontend consumes the contract.** `make api-types` turns the backend's OpenAPI schema into
+  `frontend/src/api/schema.d.ts`, which is committed, never edited by hand, and checked for
+  freshness in CI. After any API change, run it, then follow the type errors `tsc` reports: they
+  are the list of frontend places that still assume the old shape. An endpoint without a typed
+  response is missing from the schema and so from the types: type the serializer (Django) or the
+  return value (FastAPI).
 - **Internal API only:** if the frontend is the only caller and ships in the same release, a
   breaking change is acceptable. Put `!` in the pull request title (`feat!: ...`) so CI reports
   it without failing, and say why in the PR.
@@ -82,7 +88,8 @@ independent consumers, each of whom states what it needs.
 |---|---|
 | Hosting git | GitHub (private repos) |
 | Lint/format Python | ruff |
-| Lint/format JS | ESLint, Prettier |
+| Lint/format/type-check frontend | ESLint (typescript-eslint), Prettier, `tsc` |
+| Frontend API types | openapi-typescript (`make api-types`) |
 | Hooks | pre-commit |
 | Secret scanning | gitleaks (pre-commit + CI) |
 | API schema | drf-spectacular (Django); built in (FastAPI) |
