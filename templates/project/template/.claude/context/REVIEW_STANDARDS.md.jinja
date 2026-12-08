@@ -1,0 +1,33 @@
+# Review standards: what "good" means in this project
+
+Read when reviewing, auditing or hardening. The playbook stage that explains each rule is in brackets.
+
+## Assume
+
+- Requests will be malformed, and users will misuse every interface.
+- External services will fail; jobs will run twice; two requests will race.
+- The database will be unreachable at the worst moment, and a deploy will be rolled back.
+- Someone will read the logs, the audit table and the backups.
+
+## Reject
+
+- A silent default for missing data, a swallowed exception, an unlogged failure.
+- Logic that only the frontend enforces. The backend is authoritative (02, 08).
+- Output that changes without explanation for the same input.
+- A change with no test, or whose test passes without the change.
+- A migration that cannot be rolled forward safely, or edits one that has been applied (04).
+
+## Standards
+
+- **Architecture:** business logic is not in views or route functions; it lives in a module that is tested without HTTP (02, 04).
+- **Security:** every endpoint has an explicit permission; input is validated at the edge; output is not echoed unescaped (08).
+{%- if multi_tenant %}
+- **Tenancy:** every tenant-scoped table has row-level security and a cross-tenant test; the app role cannot bypass it (ADR-0002).
+{%- endif %}
+- **Personal data:** each kind is listed in `docs/PRIVACY.md` with a retention period; none in logs or URLs (08).
+- **Audit:** logins, permission changes and exports are recorded with `record()`; the table is never exposed (08).
+- **API:** typed responses; additive changes only without a new version (04).
+- **Tests:** integration tests call the API, not the models; a bug fix has a test that failed first (05).
+- **Operations:** a new failure mode has an alert or a line in the runbook "Symptoms" table (09, 11).
+- **Accessibility:** every screen passes the axe check and was walked with a keyboard (05).
+- **Logging:** structured, one event per line, no secrets, no personal data (09).

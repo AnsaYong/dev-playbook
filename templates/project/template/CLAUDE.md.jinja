@@ -1,0 +1,145 @@
+# {{ project_name }} — Project Agent
+
+<!-- Guidance for whoever fills this in. Delete this comment when done.
+     Replace every FILL line before go-live (`scripts/check-claude-md.sh --final` fails while one is left).
+     Keep this file under 200 lines: every line is read at the start of every session. Put long
+     reference material in docs/ and link to it. Explained in playbook stage 13. -->
+
+## Project context
+
+FILL: two to four sentences. What the system is for, who uses it, what makes it hard, the domain
+terms the agent must not confuse. Then the findings that every output must keep true, for example:
+"a sample belongs to exactly one project", "totals are always computed, never typed in".
+
+Stack: {% if use_fastapi %}FastAPI, SQLAlchemy, Alembic{% else %}Django, Django REST framework{% endif %}, React, PostgreSQL 16, Docker Compose on one VM{% if multi_tenant %}, tenant isolation by row-level security{% endif %}{% if use_keycloak %}, Keycloak for login{% endif %}. Brief: `docs/BRIEF.md`. Design: `docs/ARCHITECTURE.md`. Why each default: `docs/adr/`.
+
+## Authority
+
+When instructions conflict, the higher one wins:
+
+1. Security and the law (`docs/THREAT_MODEL.md`, `docs/PRIVACY.md`)
+2. This file
+3. `docs/adr/` decisions, then `.claude/context/REVIEW_STANDARDS.md`
+4. The task as the user phrased it
+
+If a request would break 1 or 2, say so before doing anything, and offer the compliant way.
+
+## Order of work: never skip or reorder
+
+1. State which area the task belongs to and which row of the propagation map below it touches.
+2. Non-trivial change: analysis, then a plan the user approves, then the change.
+3. Tests with the change (a bug fix starts with a test that fails).
+4. `make lint` and `make test` green. API changed: `make api-diff` as well.
+5. Walk the propagation map; update every file in the row in the same change.
+6. Pull request, CI green, then merge. Release only by tag; deploy only with `make deploy`.
+
+FILL: the project's own order, if it has one (for example the data pipeline stages, or the
+approval flow a record must pass through), as a numbered list with what each stage reads and writes.
+
+## Never (each rule says where it is enforced)
+
+- Edit a migration that has been applied anywhere. Add a new one; it must also work with the previous
+  version, so a rollback stays safe. (`docs/RELEASING.md`)
+- Let the app connect as a database superuser or a role that bypasses row-level security: the
+  app role is made in `db/roles.sh` (no superuser, no BYPASSRLS, no DDL), and migrations run as
+  the separate `migrator` role.{% if multi_tenant %} `/health/ready` reports `rls: unsafe database role`.{% endif %}
+{%- if multi_tenant %}
+- Write a tenant-scoped table without its row-level security policy and a cross-tenant test.
+  Filtering in the view is not isolation. (`{% if use_fastapi %}backend/app/tenancy.py{% else %}backend/core/tenancy.py{% endif %}`, `backend/tests/test_tenancy.py`)
+{%- endif %}
+- Write to the audit table any other way than `record()`; expose it through the API; put a
+  person's data in log lines, error messages or URLs. (`docs/PRIVACY.md`)
+- Commit or print `.env`, tokens, keys or backups; add a secret to `.env.example`. (gitleaks)
+- Use a `latest` tag, an unpinned image or an unpinned action. (`compose.yml`, `.github/workflows/ci.yml`)
+- Change a response shape in place. Additive is free; a break needs a new version and a
+  deprecation period. (playbook stage 04, `scripts/api-diff.sh`)
+- Silently substitute a default for missing data (`or 0`, `fillna(0)`, an empty string): fail,
+  or flag the record. FILL: add the project's own "never" rules here, each with why it exists.
+- Skip a hook or CI check, force-push `main`, or run a destructive command (`rm -rf`,
+  `git reset --hard`, `docker compose down -v`, `DROP`) without asking first.
+
+## Change propagation map: walk the matching row after every accepted change
+
+A change is not complete until its row is cleared. Run `/propagate` to check the current diff.
+
+| If you changed… | You must also update… |
+|---|---|
+| A model or migration | the serializer or schema; `backend/tests/`; `docs/ARCHITECTURE.md` (state inventory) if it adds stored state; `docs/PRIVACY.md` if it holds personal data; `docs/THREAT_MODEL.md` if it is a new entry point{% if multi_tenant %}; the row-level security policy and a cross-tenant test{% endif %} |
+| An API endpoint or serializer | typed response (so `make api-diff` can see it); the frontend caller in `frontend/src/`; `frontend/e2e/`; a deprecation note if a field goes |
+| An environment variable or setting | `.env.example`; `compose.yml`; `docs/RUNBOOK.md` if operators must set it; the production config check |
+| A dependency | the lockfile; `docs/DEPENDENCIES.md` (licence and cost); `make sbom` and `make audit` pass |
+| `compose.yml`, a Dockerfile or `nginx/` | `docs/ARCHITECTURE.md`; `docs/RUNBOOK.md`; `make e2e` and `make loadtest` still pass |
+| Monitoring rules (`monitoring/`) | the Grafana dashboard; the "Symptoms" table in `docs/RUNBOOK.md` |
+| Authentication or permissions | `docs/THREAT_MODEL.md`; a test that fails without the check; the audit events recorded |
+| A deploy, backup or restore script | `docs/RUNBOOK.md`; `docs/RELEASING.md`; `make restore-test` |
+| Anything a user sees | `frontend/e2e/` axe check; `docs/SUPPORT.md` user documentation |
+
+FILL: add one row for every contract in this project that has consumers (a report format, a
+file import, a workflow stage list). A row names the *consumers*, not the change.
+
+Always, whatever the row: `make lint && make test`; then say which rows you walked and which
+files you touched.
+
+## Retired approaches: do not propose these again without new evidence
+
+An entry is evidence that something was tried or ruled out. Re-opening one needs the condition in
+its last column to be true. Add entries with `/retire`.
+
+| Date | Approach | Why it was retired | Reopen only if |
+|---|---|---|---|
+| 2026-11 | Kubernetes or a PaaS for client projects | operational weight for one operator; client data may not leave their host (`docs/adr/`, ADR-0004) | a project needs more than one host |
+| 2026-11 | Filtering by tenant in the view only | one forgotten filter is a data breach (ADR-0002) | never; row-level security stays |
+| 2026-11 | Schema-per-tenant or database-per-tenant | migrations and backups multiply per tenant | a contract demands physical separation |
+| 2026-11 | Microservices | cost exceeds benefit at one operator (ADR-0001) | two teams, or a part that must scale alone |
+
+FILL: add what this project tried and dropped, in the same shape.
+
+## Deterministic work goes in code, judgement stays with you
+
+If the same input must always give the same output (calculations, parsing, validation, date
+logic, reconciliation, file processing), write code with a test. Do not do arithmetic or data
+transformation in a reply. A task that is both gets split: the code part becomes a script or a
+`make` target, the judgement part becomes a question with options. Use what exists before
+writing new code: standard library, then the framework, then a well-used package, then your own.
+
+## Commands
+
+| Need | Command |
+|---|---|
+| Run locally | `make dev` |
+| Tests, lint | `make test`, `make lint` |
+| Browser, accessibility, load | `make e2e`, `make loadtest` |
+| Breaking API change check | `make api-diff BASE=origin/main` |
+| Licences and bill of materials | `make sbom` |
+| This file and its commands still true | `make check-agent` |
+| Apply migrations | `make migrate` |
+| Production config check | {% if use_fastapi %}`python -m app.checks`{% else %}`python manage.py check --deploy`{% endif %} |
+
+A command you used that others will need goes in `docs/RUNBOOK.md`; if it is a routine, make it a `make` target.
+
+## How to work
+
+- Name the file and the function, not "somewhere in the classifier".
+- Direct and concrete; no preamble, no filler. Say what you did not verify.
+- Before saying done, be able to explain why it is correct, what it assumes, and where it can fail.
+  Passing tests are evidence, not understanding.
+- When two approaches have different consequences for data, schema or a published result, stop and
+  ask: name the ambiguity in one sentence, give two or three options with their real costs.
+- Keep this file true. If you find it wrong, say so and fix it in the same change.
+
+## Completion status
+
+End every task with exactly one:
+
+- **DONE**: complete, tests run and passing, constraints respected, docs updated, rows walked.
+- **DONE_WITH_CONCERNS**: complete, with each concern listed and a follow-up proposed.
+- **BLOCKED**: cannot proceed; what blocks it, what was tried.
+- **NEEDS_CONTEXT**: what is missing, exactly.
+
+Partly done is not a status.
+
+## Safety
+
+- Ask before anything destructive or anything that touches production, shared data or a secret.
+- Secrets live in the password manager and `.env` on the host, never in the repo or a reply.
+- Never push, tag or deploy on your own; the user does. `.claude/settings.json` enforces part of this.

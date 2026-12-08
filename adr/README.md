@@ -36,3 +36,4 @@ write a new ADR and mark the old one `Superseded by ADR-XXXX`.
 | [0005](0005-prometheus-grafana-external-uptime.md) | Prometheus + Grafana on-host, plus an external uptime check | All deployed projects |
 | [0006](0006-fastapi-as-second-backend.md) | FastAPI + SQLAlchemy + Alembic as a second backend option, chosen in the one project template | Projects meeting the stage 02 criteria |
 | [0007](0007-managed-saas-stack-for-own-products.md) | Managed SaaS stack as an alternative runtime (Proposed) | My own products meeting the gate conditions; never client work |
+| [0008](0008-agent-instructions-versioned-in-the-repo.md) | Agent instructions (`CLAUDE.md`, `.claude/`) versioned in the repo and checked in CI | All projects |

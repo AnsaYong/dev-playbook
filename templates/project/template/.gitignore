@@ -29,3 +29,6 @@ frontend/dist/
 .idea/
 .DS_Store
 sbom/
+
+# agent (shared settings, commands and reports are committed)
+.claude/settings.local.json

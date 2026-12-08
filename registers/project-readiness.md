@@ -11,6 +11,7 @@ Project: ________  Owner: ________  Target go-live: ________
 - [ ] Threat model filled in; every gap is a story (02, 08)
 - [ ] Milestones with appetites in the brief; stories follow the issue template (01)
 - [ ] `make up` works from clean clone; `.env.example` complete (03)
+- [ ] `CLAUDE.md` filled in and `make check-agent ARGS=--final` passes; each "Never" rule says where it is enforced (13)
 - [ ] Branch protection on `main`; CI required (04, 06)
 
 ## B. Quality

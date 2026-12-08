@@ -20,7 +20,7 @@ The repo has two halves: **guidance** you read, and a **template** you generate 
 
 | Folder | What it holds | Use it when |
 |---|---|---|
-| [`stages/`](stages/) | 13 guidance files, one per lifecycle stage (00 to 12): default choice, why, when to deviate, checklist | You are at that point in a project |
+| [`stages/`](stages/) | 14 guidance files: one per lifecycle stage (00 to 12), plus 13 on working with an AI agent. Default choice, why, when to deviate, checklist | You are at that point in a project |
 | [`templates/project/`](templates/project/) | A [Copier](https://copier.readthedocs.io) template that generates a ready-to-run project | Once, at project start |
 | [`adr/`](adr/) | Architecture Decision Records: why each default was chosen | You want the reasoning, or want to change a default |
 | [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, postmortems, retro template | Go-live, after incidents, at project end |
@@ -109,6 +109,9 @@ Work in the project repo:
 - Write tests as you go. The layers and the non-negotiable tests are in
   [`stages/05-testing.md`](stages/05-testing.md).
 - Run `make lint` and `make test` before every push. CI runs the same checks.
+- Fill in `CLAUDE.md` (the `FILL:` lines) so an AI agent starts every session with this
+  project's rules, and keep it true with `make check-agent`. See
+  [`stages/13-ai-assisted-engineering.md`](stages/13-ai-assisted-engineering.md).
 
 ### 7. Prepare the server (stage 07)
 
@@ -173,6 +176,7 @@ Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md):
 | Browser, accessibility and load tests | `make e2e` / `make loadtest` | project repo |
 | Check a branch for breaking API changes | `make api-diff BASE=origin/main` | project repo |
 | Bill of materials and library licence check | `make sbom` | project repo |
+| Check the agent's instructions still match the repo | `make check-agent` (`ARGS=--final` before go-live) | project repo |
 | Export, erase or purge a person's audit rows | `scripts/privacy.sh` (see `docs/PRIVACY.md`) | project server |
 | Release | `git tag vX.Y.Z && git push origin vX.Y.Z` | project repo |
 | Deploy / roll back | `make deploy TAG=vX.Y.Z` / `make rollback` | server |
