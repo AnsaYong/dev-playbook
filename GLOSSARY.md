@@ -15,6 +15,7 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | ADR | Architecture Decision Record | Short dated note recording one decision, its alternatives and consequences. Never edited after acceptance, only superseded | `adr/`, all stages |
 | NFR | Non-Functional Requirement | *How well* and *under what constraints* a system must work (hosting, security, availability, volume), as opposed to *what* it does | 01, 02 |
 | SLA | Service Level Agreement | Contracted promise to a client: uptime, response times to incidents | 11, readiness |
+| SBOM | Software Bill of Materials | A machine-readable list of every package inside an image, so "are we running the affected version?" is a search, not a hunt. Written as CycloneDX by `make sbom` | 06, 08 |
 | SLO | Service Level Objective | Internal reliability target you measure (for example 99.5 % availability a month). Equal to or tighter than the SLA. The failure it allows is the *error budget* | 00, 09 |
 | LOI | Letter of Intent | Written, non-binding commitment from a prospective client; evidence of demand | 01 |
 | PR | Pull Request | Proposed merge of a branch on GitHub, where CI runs and changes are reviewed | 04, 06 |
@@ -150,6 +151,7 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | Apache-2.0 | Apache License 2.0 | Permissive, with an explicit patent grant |
 | PSF | Python Software Foundation licence | Permissive (Python itself) |
 | GPL | GNU General Public License | Copyleft: if you *distribute* modified versions, you must share the source |
+| LGPL | GNU Lesser GPL | Weaker copyleft: using the library unmodified from your own code is fine; changes to the library itself must be shared. Example: psycopg |
 | AGPL | GNU Affero GPL | Like GPL, but also triggered by offering modified software **over a network**. Fine to *run* Grafana unmodified; take care before modifying and hosting it for clients |
 
 ## Domain terms (mineralogy examples)

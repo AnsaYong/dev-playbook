@@ -16,7 +16,7 @@ checklist, the project template or an ADR.
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
 | 3 | Operate and learn | One practice incident run end to end | **Done**: practice incident run once (see its postmortem); CI passed |
 | 4 | Build well | Each topic is in a stage file with a checklist | **Done**: all 9 CI variants pass (the generated project's own `api` CI job is not exercised; only its commands are) |
-| 5 | Product and upkeep | Tried on one real project | Not started |
+| 5 | Product and upkeep | Tried on one real project | In progress: privacy, support and supply chain built; **CI run pending**; managed stack and the real-project trial need a real product (yours) |
 
 Last updated: 2026-12-08. An item is ticked only once it is verified on every variant it
 applies to. "Built" means the code exists but that verification is not finished.
@@ -128,6 +128,21 @@ Built; the boxes are ticked when the pull request's CI run passes.
   generated project's own CI `api` job is not run by the playbook's CI, only its commands are.
 
 ## Phase 5: Product and upkeep
+
+Built; boxes ticked when the PR's CI run passes. **Not in this PR, and not something I can do
+alone:** the *Managed stack* box needs a real product run for about three months (ADR-0007 now
+says how the result is judged), and the phase's "done when" needs the playbook tried on one real
+project.
+
+- **Privacy:** `docs/PRIVACY.md` (retention schedule, request handling), `scripts/privacy.sh`
+  (export, erase, purge audit rows; tested including the append-only trigger coming back on),
+  stages 01 and 08, readiness items. Not covered: deleting the application's own product data
+  (project specific), and legal review.
+- **Support and feedback:** `docs/SUPPORT.md`, the *Bug or support request* issue form, stage 11
+  section, readiness item. The form is not exercised on GitHub.
+- **Supply chain:** `make sbom` / `scripts/supply-chain.sh` (CycloneDX per image; licence check on
+  Python libraries, forbidden fails, restricted listed), in CI and the release workflow. Not
+  covered: npm package licences, OS-package licences by design; the release workflow step is not run.
 
 | Done | Topic | Suggested default | Alternatives | Stage |
 |---|---|---|---|---|

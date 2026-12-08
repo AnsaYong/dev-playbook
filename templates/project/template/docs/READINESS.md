@@ -29,6 +29,8 @@ Project: ________  Owner: ________  Target go-live: ________
 - [ ] Trivy: no unfixed CRITICAL (08)
 - [ ] Security headers and TLS verified (08)
 - [ ] Audit log on (08)
+- [ ] `make sbom` passes (no forbidden licence); restricted licences have a decision in DEPENDENCIES.md (08)
+- [ ] `docs/PRIVACY.md` filled in: every kind of personal data has a retention period, and a deletion request was rehearsed once (01, 08)
 
 ## D. Resilience & operations
 - [ ] Host baseline done (07)
@@ -38,7 +40,7 @@ Project: ________  Owner: ________  Target go-live: ________
 - [ ] Automated weekly restore test green (10)
 - [ ] DR drill done; measured RTO = ____ h (10)
 - [ ] Runbook complete: deploy, rollback, restore, restart, logs, contacts (11)
-- [ ] Support/SLA terms agreed with client (11)
+- [ ] Support/SLA terms agreed with client, and `docs/SUPPORT.md` filled in: one intake channel, daily triage, user documentation exists (11)
 - [ ] Reliability targets (availability and request success) and the error-budget policy written in the brief (09)
 - [ ] Breach steps and the client's POPIA contact path filled in in the runbook; practice incident run (08, 11)
 

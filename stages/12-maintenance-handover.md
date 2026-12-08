@@ -14,7 +14,9 @@
 ## End-of-life planning
 
 Every project's README states: who owns it, support status (active / maintenance / frozen),
-and what happens to the data if it's shut down (export format, retention, deletion).
+and what happens to the data if it's shut down (export format, retention, deletion). The
+retention periods are in `docs/PRIVACY.md`; shutting down means deleting everything it lists,
+backups included, and telling the client when that is done.
 
 ## Handover pack (for client, employer, or successor)
 
@@ -26,7 +28,9 @@ and what happens to the data if it's shut down (export format, retention, deleti
 | Credentials | transferred via password manager share, then rotated |
 | Access list (servers, GitHub, registries, DNS, Keycloak admin, Grafana) | `docs/ACCESS.md` (no secrets) |
 | Open issues and known risks | GitHub Issues + `docs/RISKS.md` |
-| Licences and third-party costs | `docs/DEPENDENCIES.md` |
+| Licences and third-party costs | `docs/DEPENDENCIES.md`, and the latest `sbom/` from CI |
+| Privacy: data kept, retention, request log | `docs/PRIVACY.md` |
+| Support terms and user documentation | `docs/SUPPORT.md` |
 | Walkthrough session | recorded video, 60 min |
 
 ## Ownership note (for employer-built systems)

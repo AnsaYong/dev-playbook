@@ -53,7 +53,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
-for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
   frontend/package-lock.json frontend/eslint.config.js; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
@@ -66,6 +66,8 @@ source .env; set +a
 unset APP_TAG # deploy.sh decides the tag, as on a server
 
 dc() { docker compose -f compose.yml "$@"; }
+# set -e ignores a failing "! cmd" (it never stops the script), so negative checks use this.
+must_fail() { if "$@" >/dev/null 2>&1; then echo "expected this to fail: $*" >&2; exit 1; fi; }
 dcdev() { docker compose -f compose.yml -f compose.dev.yml "$@"; }
 admin_sql() { dc exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$POSTGRES_DB" -tAc "$1"; }
 # Connects over TCP with the app's password, exactly as the application does.
@@ -108,7 +110,7 @@ if [[ "$FRAMEWORK" == "django" ]]; then
 else
   sed -i.bak '/    roles: list\[str\]/d; s/, roles=list(principal.roles)//' backend/app/api.py && rm backend/app/api.py.bak
 fi
-! scripts/api-diff.sh main >/dev/null 2>&1   # a removed response field is breaking
+must_fail scripts/api-diff.sh main   # a removed response field is breaking
 ALLOW_BREAKING=1 scripts/api-diff.sh main >/dev/null
 git checkout -q -- .
 git worktree prune
@@ -130,7 +132,7 @@ fi
 
 step "app role cannot bypass row-level security"
 [[ "$(app_sql "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")" == "f" ]]
-! app_sql "CREATE TABLE should_not_exist (id int)" 2>/dev/null
+must_fail app_sql "CREATE TABLE should_not_exist (id int)"
 
 if [[ "$TLS" == "true" ]]; then
   step "TLS: https serves with HSTS, http redirects, nginx config is valid, certbot renewal runs"
@@ -148,6 +150,33 @@ fi
 
 step "performance: the k6 load test meets its latency and error budget (short run)"
 dc run --rm -e VUS=5 -e DURATION=10s k6
+
+step "supply chain: SBOMs are written and the licence check passes, and fails when told a restricted licence is not allowed"
+IMAGES="$(dc config --images | grep -E -- '-(backend|nginx):')"
+[[ "$(wc -l <<<"$IMAGES")" -eq 2 ]]
+scripts/supply-chain.sh $IMAGES
+for f in sbom/*.cdx.json; do
+  python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['bomFormat']=='CycloneDX' and d['components'], sys.argv[1]" "$f"
+done
+[[ "$(ls sbom/*.cdx.json | wc -l)" -eq 2 ]]
+# The backend carries LGPL libraries (psycopg), so a policy of "no HIGH" must make the script fail.
+must_fail env LICENSE_FAIL_ON=HIGH scripts/supply-chain.sh "$(grep -- '-backend:' <<<"$IMAGES")"
+
+step "privacy: audit rows can be exported, erased and purged, and the append-only trigger comes back on"
+if [[ "$FRAMEWORK" == "fastapi" ]]; then T=audit_event; A=actor; else T=core_auditevent; A=actor_username; fi
+admin_sql "INSERT INTO $T (created_at, action, $A, target, ip_address, detail) VALUES
+  (now(), 'login', 'alice', 'alice', '203.0.113.7', '{\"k\":1}'),
+  (now(), 'login', 'bob', 'bob', '203.0.113.8', '{}'),
+  (now() - interval '30 months', 'login', 'bob', 'bob', '203.0.113.9', '{}')"
+[[ "$(scripts/privacy.sh export-actor alice | python3 -c 'import json,sys; r=json.load(sys.stdin); print(len(r), r[0]["actor"])')" == "1 alice" ]]
+scripts/privacy.sh erase-actor alice
+[[ "$(admin_sql "SELECT count(*) FROM $T WHERE $A='alice' OR target='alice'")" == "0" ]]
+[[ "$(admin_sql "SELECT count(*) FROM $T WHERE $A='erased' AND ip_address IS NULL")" == "1" ]]
+[[ "$(admin_sql "SELECT count(*) FROM $T WHERE $A='bob'")" == "2" ]]
+scripts/privacy.sh purge-audit 12
+[[ "$(admin_sql "SELECT count(*) FROM $T WHERE $A='bob'")" == "1" ]]
+must_fail admin_sql "DELETE FROM $T"   # the trigger is back on
+must_fail scripts/privacy.sh purge-audit 0
 
 if [[ -n "${E2E:-}" ]]; then
   step "browser smoke test (Playwright)"

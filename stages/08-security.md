@@ -29,9 +29,23 @@ I did.
 **Supply chain**
 - pip-audit, npm audit, Trivy image scan in CI; Dependabot weekly.
 - Base images rebuilt at least monthly to pick up OS patches.
+- **Software bill of materials (SBOM) and licences:** `make sbom` (`scripts/supply-chain.sh`)
+  writes a CycloneDX list of everything inside each image to `sbom/`, and checks the licences of
+  the application's own libraries. A forbidden licence (for example AGPL) fails CI. A restricted
+  one (LGPL, GPL) is listed and gets a written decision in `docs/DEPENDENCIES.md`. CI keeps the
+  SBOM of every build, and the release workflow keeps the one for each tag, so when a new
+  vulnerability is announced you can answer "are we running it?" by searching a file, not the
+  servers. Operating-system packages are left out of the licence check on purpose: every Debian
+  or Alpine base is full of GPL, so a check on them would always fail and be ignored. npm
+  packages are not checked, because the production frontend image holds only built files.
 
 **Data protection (POPIA)**
-- Data classification from stage 01 drives encryption and retention.
+- Data classification from stage 01 drives encryption and retention. `docs/PRIVACY.md` lists
+  each kind of personal data, how long it is kept and how it is removed.
+- Requests from a person (see, correct, delete) are logged and answered within 30 days. The audit
+  log refuses edits through a database trigger, so `scripts/privacy.sh` is the one sanctioned way
+  to export a person's rows, blank their name and address, or purge old rows. Backups keep an
+  erased person for up to 12 months: replay the erasure list after every restore.
 - Backups encrypted before leaving the host (restic or `age`).
 - Audit log for logins, exports, permission changes: the template ships an append-only table
   (`AuditEvent`; a database trigger refuses updates and deletes) and `record()` to write to it.
@@ -52,6 +66,8 @@ The threat model (`docs/THREAT_MODEL.md`, stage 02) lists what each control abov
 - [ ] Trivy: no unfixed CRITICAL in images
 - [ ] Backups encrypted; key stored separately from backups (password manager)
 - [ ] Audit log enabled
+- [ ] `make sbom` passes; each restricted licence has a decision in `docs/DEPENDENCIES.md`
+- [ ] `docs/PRIVACY.md` filled in; a deletion request rehearsed once, including the audit log
 - [ ] Threat model reviewed since the last new entry point or integration
 
 ## Tools

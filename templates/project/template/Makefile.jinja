@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff sbom changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -77,6 +77,10 @@ seed: ## Create demo users for local development (prints the password)
 
 audit: ## Dependency vulnerability scan
 	$(DCDEV) run --rm --no-deps backend pip-audit -r requirements.txt
+
+sbom: ## Build the images, write sbom/*.cdx.json and check library licences
+	$(DC) build backend nginx
+	scripts/supply-chain.sh $$($(DC) config --images | grep -E -- '-(backend|nginx):')
 
 migrate: ## Apply migrations
 {%- if use_fastapi %}

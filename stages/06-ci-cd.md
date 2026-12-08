@@ -11,10 +11,10 @@ push / PR
   ├─ backend   : Postgres service → migrations check → pytest + coverage
   ├─ frontend  : npm ci → eslint, prettier check → build → vitest
   ├─ e2e       : Playwright smoke test against the Compose stack (`make e2e`)
-  └─ security  : pip-audit, npm audit (high+), Trivy image scan
+  └─ security  : pip-audit, npm audit (high+), Trivy image scan, SBOM and licence check (`scripts/supply-chain.sh`)
 tag vX.Y.Z on main
   ├─ gate      : refuse unless the commit is on main and its CI run is green
-  └─ build & push images → GHCR (tag = version + sha)
+  └─ build & push images → GHCR (tag = version + sha); SBOM kept as a build artifact
 ```
 
 ## Deployment

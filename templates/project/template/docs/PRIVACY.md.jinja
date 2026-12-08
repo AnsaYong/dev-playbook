@@ -1,0 +1,72 @@
+# {{ project_name }} — Privacy: what personal data is kept, for how long, and how requests are handled
+
+Guidance for a project in South Africa (POPIA), not legal advice. Fill in the blanks, and ask the
+client's information officer or a lawyer about anything that is a legal decision. Stage 08 of the
+playbook explains each part.
+
+| | |
+|---|---|
+| Responsible party (decides why data is kept) | client / me  (delete one) |
+| Information officer, with contact | |
+| Where requests arrive | |
+| Last reviewed | |
+
+When the client is the responsible party, I am the operator: requests go to the client, who tells
+me what to do, and I do it within the target below.
+
+## What is kept and for how long
+
+Add a row for every kind of personal data the product stores. A new table, log or integration that
+holds personal data needs a row before it ships. The rows below are what the template itself stores.
+
+| Data | Where | Why | Kept for | How it is removed |
+|---|---|---|---|---|
+| Account details (name, email, username) | {% if use_keycloak %}Keycloak and the app database{% else %}app database, `{% if use_fastapi %}the users table the project adds{% else %}auth_user{% endif %}`{% endif %} | sign in | while the account is open | delete the account; see "Deletion request" |
+| Audit events (username, IP address, action) | table `{% if use_fastapi %}audit_event{% else %}core_auditevent{% endif %}` | security trail, breach investigation | ____ months (suggest 12) | `scripts/privacy.sh purge-audit <months>` |
+| Web server and application logs (IP address, requested paths) | Docker logs on the host | operations | the last five files of 10 megabytes per service, then overwritten | rotate by themselves |
+| Backups | `backups/` on the host (14 days) and the off-site restic copy (14 daily, 8 weekly, 12 monthly) | recovery | up to 12 months | expire by themselves; see "Backups" |
+| Error reports | error tracker, if used | fixing bugs | ____ days | delete in the tracker |
+| ____ (product data) | | | | |
+
+## Requests from a person
+
+Write each request in a log (a private issue in the project repo is enough) with the date it
+arrived and the date it was answered. Target: answer within **30 days**. POPIA says "reasonable
+time", so the client may set a shorter one in the contract.
+
+1. **Check who is asking.** Reply to the address on the account, or ask the client to confirm.
+   Never act on a request from an address that does not match.
+2. **Access** ("what do you hold about me?"): export the account and the product data that
+   belongs to the person, then `scripts/privacy.sh export-actor <username>` for the audit rows.
+   Send it through the client or a one-time link, not as an open email attachment.
+3. **Correction:** change the data in the app. The audit log is not corrected; it records what
+   happened.
+4. **Deletion:** see below.
+
+### Deletion request
+
+1. Decide with the client what must stay by law or contract (invoices, for example). Write down
+   what stays and why.
+2. Delete or anonymise the account and the product data that may go.
+3. `scripts/privacy.sh erase-actor <username>` blanks the username and IP address in the audit
+   rows. The rows stay, so the trail stays intact, but they no longer name the person.
+4. {% if use_keycloak %}Delete the user in Keycloak as well. {% endif %}Delete them from the error tracker and any other tool that has them.
+5. Add a line to the erasure list below. Then answer the person.
+
+### Backups
+
+A backup still holds the person for up to 12 months. That is accepted as long as it is never
+used to put the data back. **After every restore, replay the erasure list**: run step 2 to 4
+again for each line. The restore section of the runbook says so.
+
+| Date | Who (username or id, never a name) | Request received | Done |
+|---|---|---|---|
+| | | | |
+
+## Rules
+
+- Do not copy production data to a laptop or staging. If a bug needs it, copy the few rows
+  needed and delete them afterwards.
+- Do not put personal data in log lines, error messages or URLs.
+- A new integration that receives personal data (analytics, email, error tracker) gets a row
+  above and, if it is outside South Africa, a note on where the data goes.

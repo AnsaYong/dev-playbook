@@ -57,6 +57,22 @@ Solo work fails mostly from building the wrong thing or scope creep, not from ba
 NFRs drive architecture; discovering "must run on the client's
 VM with no internet" in week six is expensive.
 
+## Privacy
+
+Decide at the start, because it shapes the data model. Fill in `docs/PRIVACY.md` in the project:
+
+- **Who is responsible.** For client work the client usually decides why data is kept (the
+  "responsible party") and I am the operator who runs it for them; requests from people go to
+  the client first. For my own product I am both.
+- **A retention period for every kind of personal data**, written next to the reason for keeping
+  it. "Forever" needs a reason. The template's audit log, logs and backups are already listed.
+- **A way to answer a request** to see, correct or delete someone's data, with a 30-day target.
+  Rehearse a deletion once before go-live; the audit log and backups are the parts people forget.
+- **Collect less.** Every field you do not collect is one you never have to protect, export or erase.
+
+This is guidance, not legal advice. A client's information officer or a lawyer decides anything
+that is a legal judgement.
+
 ## Deviate when
 
 - Internal prototype < 2 weeks with no external user: a README paragraph is enough.
@@ -66,6 +82,7 @@ VM with no internet" in week six is expensive.
 - [ ] Brief written and agreed (email confirmation counts)
 - [ ] Success metric is measurable (e.g. "TAT per sample visible within 1 day", not "better tracking")
 - [ ] Data classification done: public / internal / confidential / personal (POPIA)
+- [ ] `docs/PRIVACY.md` started: who is responsible, retention period for each kind of personal data
 - [ ] Tenancy model decided: single-tenant, multi-tenant shared DB, or DB-per-tenant
 - [ ] Hosting constraint known: who owns the server, network access, backups location
 - [ ] RPO/RTO and availability agreed (default from `00-principles.md` if unstated)
