@@ -47,3 +47,12 @@ jobs:
             docker push "${BASE}-${img}:${TAG}"
             docker push "${BASE}-${img}:${SHA::7}"
           done
+      - name: SBOM and licence check of what was published
+        run: |
+          OWNER="$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          BASE="ghcr.io/${OWNER}/$(basename '${{ github.repository }}')"
+          scripts/supply-chain.sh "${BASE}-backend:${{ github.ref_name }}" "${BASE}-nginx:${{ github.ref_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ github.ref_name }}
+          path: sbom/

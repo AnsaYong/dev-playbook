@@ -1,0 +1,35 @@
+name: Bug or support request
+description: Something is broken, or a question about how to use it
+labels: ["support"]
+body:
+  - type: input
+    id: who
+    attributes:
+      label: Who reported it, and how to reach them
+      description: Name or username and a contact, never a password.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (see docs/SUPPORT.md)
+      options:
+        - "1: service down or data exposed (also phone or message me)"
+        - "2: major feature broken, a workaround exists"
+        - "3: minor bug or question"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What they did, what they expected, what happened
+      description: Steps, the time it happened, and a screenshot if there is one. No personal data beyond what is needed.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options: [bug, question, feedback]
+    validations:
+      required: true

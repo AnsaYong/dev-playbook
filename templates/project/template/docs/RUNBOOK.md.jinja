@@ -28,6 +28,8 @@ Written so that someone who isn't me can operate and recover this system.
 | Manual backup | `make backup` |
 | Repair database roles and grants | `make db-roles` |
 | Test restore | `make restore-test` |
+| Software bill of materials and licence check | `make sbom` (writes `sbom/`) |
+| Personal-data requests | `scripts/privacy.sh` and `docs/PRIVACY.md` |
 
 ## Scheduled jobs (root or deploy-user crontab)
 
@@ -84,6 +86,7 @@ Target RTO ≤ 4 h. Follow playbook stage 10:
 5. `scripts/restore.sh /tmp/restore/.../app-<stamp>.dump`; restore media tarball into the media volume.
 6. `docker compose up -d`; verify `/health/ready`; log in and check a known record.
 7. Update DNS / notify client IT; record actual RTO in the incident log.
+8. Replay the erasure list in `docs/PRIVACY.md`: people who asked to be deleted are in the backup you just restored.
 
 ## Last DR drill
 

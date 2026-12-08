@@ -113,8 +113,24 @@ The clock starts when the advisory reaches you (the weekly Dependabot review is 
 | 2 | Major feature broken, workaround exists | Same working day |
 | 3 | Minor bug | Next planned release |
 
+## Support and feedback
+
+Agree this with the client before go-live and write it in `docs/SUPPORT.md`:
+
+- **One intake channel.** Whatever arrives by phone or chat becomes a GitHub Issue the same day
+  (the *Bug or support request* form), and the person gets the issue number.
+- **A triage rhythm.** Once each working day at a fixed time: read what is new, give it a
+  severity and a label (`bug`, `question`, `feedback`), answer or acknowledge. Weekly: look at what
+  is older than a week. Monthly: read the `feedback` issues together and choose at most three.
+- **Response times by severity**, the same as above, written into the contract.
+- **User documentation in the repo**: how to sign in, the five most common tasks, who to
+  contact and what to include. When a question arrives a third time, write it down and answer
+  with a link.
+- **Feedback is not a promise.** Thank the person, say what happens next, queue it as a story.
+
 ## Checklist
 
+- [ ] `docs/SUPPORT.md` filled in: one intake channel, daily triage, user documentation exists
 - [ ] Runbook has: how to restart, rollback, restore, where logs are, who to call at the client
 - [ ] Client knows how to report issues and expected response times (put in contract/SLA)
 - [ ] Postmortem template used for any Severity 1 or 2; its actions are GitHub Issues with due dates

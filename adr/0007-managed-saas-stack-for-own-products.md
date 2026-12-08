@@ -83,6 +83,13 @@ alternative to ADR-0004. It is chosen per product at stage 02 and recorded in th
 - **Open items before this can be Accepted:** a worked example on one real product; managed
   variants of `deploy.sh` and `restore-test.sh`; a decision on whether the template gets a
   `hosting` question or this stays documentation-only.
+- **How the trial decides it.** Run one real product on the managed stack for at least three
+  months, then answer from evidence: (1) hours spent on operations per month against what the
+  default stack cost on a comparable product; (2) total monthly spend against a VM plus my time;
+  (3) the exit test: restore the data and run the product somewhere else from the exports alone,
+  and time it; (4) any outage or limit that hurt users. Accept if the first three beat the default
+  and the fourth did not hurt; otherwise reject and keep ADR-0004 only. Either result is recorded
+  by changing the Status line.
 - **Revisit when:** a product handles regulated data or its first enterprise customer asks
   for data residency or on-prem (move that product back to ADR-0004); monthly managed spend
   exceeds the cost of a VM plus my time to run it; or a provider's terms or pricing change

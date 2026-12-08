@@ -16,7 +16,7 @@ checklist, the project template or an ADR.
 | 2 | Close promises | Every readiness item can be ticked on a generated project | **Done**: all 9 CI variants pass (certificate issuance and the release workflow itself are not exercised) |
 | 3 | Operate and learn | One practice incident run end to end | **Done**: practice incident run once (see its postmortem); CI passed |
 | 4 | Build well | Each topic is in a stage file with a checklist | **Done**: all 9 CI variants pass (the generated project's own `api` CI job is not exercised; only its commands are) |
-| 5 | Product and upkeep | Tried on one real project | Not started |
+| 5 | Product and upkeep | Tried on one real project | In progress: privacy, support and supply chain **done** (all 9 CI variants pass); managed stack and the real-project trial need a real product (yours) |
 
 Last updated: 2026-12-08. An item is ticked only once it is verified on every variant it
 applies to. "Built" means the code exists but that verification is not finished.
@@ -129,9 +129,24 @@ Built; the boxes are ticked when the pull request's CI run passes.
 
 ## Phase 5: Product and upkeep
 
+Privacy, support and supply chain: built and ticked after CI passed on all variants. **Not in this PR, and not something I can do
+alone:** the *Managed stack* box needs a real product run for about three months (ADR-0007 now
+says how the result is judged), and the phase's "done when" needs the playbook tried on one real
+project.
+
+- **Privacy:** `docs/PRIVACY.md` (retention schedule, request handling), `scripts/privacy.sh`
+  (export, erase, purge audit rows; tested including the append-only trigger coming back on),
+  stages 01 and 08, readiness items. Not covered: deleting the application's own product data
+  (project specific), and legal review.
+- **Support and feedback:** `docs/SUPPORT.md`, the *Bug or support request* issue form, stage 11
+  section, readiness item. The form is not exercised on GitHub.
+- **Supply chain:** `make sbom` / `scripts/supply-chain.sh` (CycloneDX per image; licence check on
+  Python libraries, forbidden fails, restricted listed), in CI and the release workflow. Not
+  covered: npm package licences, OS-package licences by design; the release workflow step is not run.
+
 | Done | Topic | Suggested default | Alternatives | Stage |
 |---|---|---|---|---|
-| [ ] | Privacy | Retention schedule; data access and deletion requests | Legal review per client | 01, 08 |
-| [ ] | Support and feedback | Intake channel, triage rhythm, user documentation | Help desk tool; shared mailbox | 11, 12 |
-| [ ] | Supply chain | Software bill of materials and licence check | Trivy (already used); Syft | 06, 08 |
+| [x] | Privacy | Retention schedule; data access and deletion requests | Legal review per client | 01, 08 |
+| [x] | Support and feedback | Intake channel, triage rhythm, user documentation | Help desk tool; shared mailbox | 11, 12 |
+| [x] | Supply chain | Software bill of materials and licence check | Trivy (already used); Syft | 06, 08 |
 | [ ] | Managed stack | Finish or reject ADR-0007 on one real product | Stay with ADR-0004 only | 02, 07 |

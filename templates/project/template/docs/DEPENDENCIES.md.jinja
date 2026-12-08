@@ -17,6 +17,15 @@ licence terms that matter. Copy the licence column from the playbook's `register
 | Prometheus, Alertmanager | Monitoring | Apache-2.0 | free | |
 | Grafana | Dashboards | AGPL-3.0 | free | Fine to run unmodified; take care before modifying and hosting it for others |
 
+### Library licences
+
+`make sbom` lists every library in the images and fails on a forbidden licence (for example AGPL).
+Restricted licences (LGPL, GPL) are listed and each needs a decision here, with the date.
+
+| Library | Licence | Decision | Date |
+|---|---|---|---|
+| psycopg | LGPL-3.0 | Used unmodified as a separate library: allowed | |
+
 ## Services and recurring costs
 
 | Service | Used for | Cost per month | Paid by | Renewal date |

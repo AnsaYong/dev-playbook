@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Personal-data operations on the audit log (docs/PRIVACY.md). The audit table refuses updates
+# and deletes through a database trigger, so these run as the database admin role, switch the
+# trigger off for one transaction, and switch it on again. Run on the server, as the deploy user.
+#
+#   scripts/privacy.sh export-actor <username>     print that person's audit rows as JSON (access request)
+#   scripts/privacy.sh erase-actor <username>      blank their username and address in audit rows (deletion request)
+#   scripts/privacy.sh purge-audit <months>        delete audit rows older than N months (retention schedule)
+#
+# This does not touch the application's own tables, backups or logs: docs/PRIVACY.md lists each place.
+source "$(dirname "$0")/lib.sh"
+
+TABLE="{% if use_fastapi %}audit_event{% else %}core_auditevent{% endif %}"
+ACTOR="{% if use_fastapi %}actor{% else %}actor_username{% endif %}"
+TRIGGER="audit_event_append_only"
+usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+sql() {  # sql <psql -v args...>  (statement on stdin)
+  dc exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_ADMIN_USER" -d "$POSTGRES_DB" -tA "$@"
+}
+
+cmd="${1:-}"; arg="${2:-}"
+[[ -n "$cmd" && -n "$arg" ]] || usage
+case "$cmd" in
+  export-actor)
+    sql -v "who=$arg" <<SQL
+SELECT coalesce(json_agg(e ORDER BY e.created_at), '[]'::json)
+  FROM (SELECT created_at, action, $ACTOR AS actor, target, ip_address, detail
+          FROM $TABLE WHERE $ACTOR = :'who' OR target = :'who') e;
+SQL
+    ;;
+  erase-actor)
+    sql -v "who=$arg" <<SQL
+BEGIN;
+ALTER TABLE $TABLE DISABLE TRIGGER $TRIGGER;
+UPDATE $TABLE SET $ACTOR = 'erased', ip_address = NULL, detail = '{}'::jsonb
+ WHERE $ACTOR = :'who';
+UPDATE $TABLE SET target = 'erased' WHERE target = :'who';
+ALTER TABLE $TABLE ENABLE TRIGGER $TRIGGER;
+COMMIT;
+SQL
+    log "audit rows for the person erased; record the request in your privacy log"
+    ;;
+  purge-audit)
+    [[ "$arg" =~ ^[0-9]+$ && "$arg" -ge 1 ]] || { echo "months must be a whole number, at least 1" >&2; exit 2; }
+    sql -v "months=$arg" <<SQL
+BEGIN;
+ALTER TABLE $TABLE DISABLE TRIGGER $TRIGGER;
+DELETE FROM $TABLE WHERE created_at < now() - make_interval(months => :months);
+ALTER TABLE $TABLE ENABLE TRIGGER $TRIGGER;
+COMMIT;
+SQL
+    log "audit rows older than $arg months deleted"
+    ;;
+  *) usage ;;
+esac
