@@ -1,0 +1,34 @@
+# Backend (Django)
+
+Django with Django REST Framework. Run everything from the repository root with `make`; the root
+`README.md` has the quick start and the migration command.
+
+## Layout
+
+- `config/`: settings and the root URL configuration.
+- `core/`: the app that ships with the template: health endpoints (`core/views.py`), the sample
+  `GET /api/v1/me/` endpoint, and the audit log (`core/audit.py`).
+{%- if multi_tenant %}
+- `core/tenancy.py`: tenant isolation by PostgreSQL row-level security. Read its docstring before
+  adding a table that holds tenant data.
+{%- endif %}
+{%- if use_keycloak %}
+- `core/oidc.py`: sign-in through Keycloak.
+{%- endif %}
+- `tests/`: pytest. `make test` runs them against a throwaway database.
+
+## Adding an endpoint
+
+1. Write a serializer for the response and attach it with `@extend_schema(responses=...)`, as `me`
+   does in `core/views.py`. An endpoint without one is missing from the OpenAPI schema, so the
+   frontend gets no types for it and `make api-diff` cannot see it.
+2. Run `make api-types`, commit `frontend/src/api/schema.d.ts`, and fix the frontend type errors.
+3. Add a test in `tests/`.
+
+## Rules
+
+- Changes to the API are additive unless the version changes; `make api-diff BASE=origin/main`
+  fails on a breaking change.
+- Record logins, exports and role changes with `core.audit.record`. The audit table is append-only:
+  a database trigger refuses updates and deletes.
+- Rules for an AI agent in this project are in `CLAUDE.md`.

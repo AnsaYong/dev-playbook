@@ -10,7 +10,7 @@
   automatic changelogs and makes `git log` scannable.
 - **Versioning:** SemVer tags `vX.Y.Z` on releases; Docker images tagged with the git tag and SHA.
 - **Python style:** ruff (lint + format), type hints on public functions; mypy optional.
-- **Frontend style:** TypeScript with `strict` on, ESLint (typescript-eslint) and Prettier. `npm run lint` is ESLint then `tsc --noEmit`, so a type error fails pre-commit, `make lint` and CI, and `npm run build` type-checks too. `any` and `@ts-ignore` are lint errors: fix the type. Why TypeScript, and the alternatives: [ADR-0009](../adr/0009-typescript-frontend-generated-api-types.md).
+- **Frontend style:** TypeScript with `strict` on, ESLint (typescript-eslint) and Prettier. `npm run lint` is ESLint then `tsc -b` (browser code and Node-side config are checked separately), so a type error fails pre-commit, `make lint` and CI, and `npm run build` type-checks too. `any` and `@ts-ignore` are lint errors: fix the type. Why TypeScript, and the alternatives: [ADR-0009](../adr/0009-typescript-frontend-generated-api-types.md).
 - **Pre-commit hooks:** ruff, ESLint and Prettier (the `frontend/` scripts), trailing whitespace,
   gitleaks (secret scan). Run `npm ci` once in `frontend/` for the JS hook.
 - **Migrations:** one logical change per migration; never edit an applied migration;

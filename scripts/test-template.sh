@@ -54,7 +54,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js frontend/tsconfig.json frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
+  frontend/package-lock.json frontend/eslint.config.js frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
@@ -84,6 +84,12 @@ cp CLAUDE.md "$WORK/CLAUDE.md.orig"
 printf '\nSee `docs/NO_SUCH_FILE.md` and run `make no-such-target`.\n' >> CLAUDE.md
 must_fail scripts/check-claude-md.sh                  # references to things that do not exist
 cp "$WORK/CLAUDE.md.orig" CLAUDE.md
+scripts/check-claude-md.sh
+# The READMEs are checked the same way: a command or file that no longer exists is caught.
+cp backend/README.md "$WORK/backend-README.md.orig"
+printf '\nRun `make no-such-target`.\n' >> backend/README.md
+must_fail scripts/check-claude-md.sh
+cp "$WORK/backend-README.md.orig" backend/README.md
 scripts/check-claude-md.sh
 
 step "lint and tests (dev image, PostgreSQL 16)"
