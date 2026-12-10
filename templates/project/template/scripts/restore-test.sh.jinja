@@ -2,7 +2,7 @@
 # Automated restore test (stage 10): restore the latest dump into a throwaway Postgres
 # container and run sanity checks. Never touches the production database.
 # Cron example (weekly, Sunday 03:30):
-#   30 3 * * 0 cd /opt/<project> && scripts/restore-test.sh >> /var/log/<project>-restore-test.log 2>&1
+#   30 3 * * 0 cd /opt/<project> && scripts/restore-test.sh >> /var/log/<project>/restore-test.log 2>&1
 source "$(dirname "$0")/lib.sh"
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"

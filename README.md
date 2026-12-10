@@ -11,7 +11,7 @@ This repo is **the single source of truth**. Word/PDF versions are generated fro
 ## Who this is for
 
 - **Someone starting a new project:** follow [Building a project from start to finish](#building-a-project-from-start-to-finish).
-- **Someone joining or taking over a project built with it:** read `stages/00-principles.md`, then the project's own `docs/RUNBOOK.md`, which is created inside that project's repo.
+- **Someone joining or taking over a project built with it:** read `stages/00-principles.md`, then the project's own `docs/RUNBOOK.md` and `runbook/` folder, which are created inside that project's repo.
 - **Someone adapting it:** fork the repo and change the stage files, ADRs and template. See [Keeping the playbook current](#keeping-the-playbook-current).
 
 ## How the repo is organised

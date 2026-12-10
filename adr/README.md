@@ -38,3 +38,4 @@ write a new ADR and mark the old one `Superseded by ADR-XXXX`.
 | [0007](0007-managed-saas-stack-for-own-products.md) | Managed SaaS stack as an alternative runtime (Proposed) | My own products meeting the gate conditions; never client work |
 | [0008](0008-agent-instructions-versioned-in-the-repo.md) | Agent instructions (`CLAUDE.md`, `.claude/`) versioned in the repo and checked in CI | All projects |
 | [0009](0009-typescript-frontend-generated-api-types.md) | TypeScript for the frontend, with API types generated from the backend's OpenAPI schema | All projects with a frontend |
+| [0010](0010-server-runbook-in-the-project.md) | A server runbook inside every project, with a standard layout for files and logs | All deployed projects |

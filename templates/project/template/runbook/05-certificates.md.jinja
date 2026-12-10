@@ -1,0 +1,89 @@
+# 05 Certificates
+
+{% if use_tls -%}
+This project is set up for Let's Encrypt: the `certbot` service renews the certificate for
+`{{ domain }}` twice a day, Nginx reads it from the shared `certs` volume, and the `CertExpiring`
+alert fires when the certificate is close to expiry. First issue: see
+[03 First deploy](03-first-deploy.md). The rest of this page is for checking it, and for the case
+where you cannot use Let's Encrypt.
+
+## Check what is being served
+
+```bash
+echo | openssl s_client -connect {{ domain }}:443 -servername {{ domain }} 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+docker compose run --rm --no-deps --entrypoint certbot certbot certificates
+```
+
+If renewal stopped, the usual causes are port 80 closed in the firewall, DNS no longer pointing at
+the server, or a rate limit. `docker compose logs certbot --since 48h` says which.
+{%- else -%}
+This project was generated without the template's Let's Encrypt setup (`use_tls` is off). Either
+TLS ends somewhere else (a load balancer, or the client's gateway), or you bring your own
+certificate; the second case is below. If this server is reachable from the internet and TLS ends
+here, regenerate the project's answers with `use_tls` on instead: it is tested, and this page is
+not.
+
+## Check what is being served
+
+```bash
+echo | openssl s_client -connect {{ domain }}:443 -servername {{ domain }} 2>/dev/null | openssl x509 -noout -subject -issuer -dates
+```
+{%- endif %}
+
+## A certificate issued by someone else (a company or client certificate)
+
+Guidance, not tested by the template. Use it when an IT department supplies the certificate and
+Let's Encrypt is not allowed or not possible (an internal name, a closed port 80).
+
+1. **Ask for these**: the certificate, the private key, the intermediate certificate(s), the
+   hostnames it covers (a wildcard `*.example.org` covers `app.example.org` but not
+   `a.b.example.org`), the expiry date, and **who renews it and how you will be told**. Ask
+   whether it comes from a publicly trusted authority: browsers outside the organisation do not
+   trust an internal one.
+2. **Make PEM files.** Nginx reads PEM, not PKCS#12 (`.pfx`). Extract **on the server**, so the
+   unencrypted key never touches a laptop:
+
+   ```bash
+   openssl pkcs12 -in bundle.pfx -nocerts -nodes -passin file:password.txt -out site.key
+   openssl pkcs12 -in bundle.pfx -nokeys -clcerts -passin file:password.txt -out site-leaf.crt
+   openssl pkcs12 -in bundle.pfx -nokeys -cacerts -passin file:password.txt 2>/dev/null \
+     | sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p' > site-ca.crt
+   ```
+
+   `site-ca.crt` holds the intermediate **and** the root. Split it
+   (`csplit -s -z -f ca- site-ca.crt '/-----BEGIN CERTIFICATE-----/' '{*}'`), look at each with
+   `openssl x509 -in ca-00 -noout -subject`, and keep only the intermediate. Nginx wants the
+   leaf first, then the intermediate: `cat site-leaf.crt site-intermediate.crt > site.crt`. Never
+   reverse the order, and never include the root.
+3. **Check the key belongs to the certificate** (the two hashes must be identical; if not, stop and
+   ask for the right files):
+
+   ```bash
+   openssl x509 -in site.crt -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum
+   openssl pkey -in site.key -pubout | openssl pkey -pubin -outform DER | sha256sum
+   ```
+4. **Install** with the right owner and mode, then remove every working copy, the `.pfx` and the
+   password file:
+
+   ```bash
+   sudo install -d -m 700 -o root -g root /etc/ssl/{{ project_slug }}
+   sudo install -m 644 -o root -g root site.crt /etc/ssl/{{ project_slug }}/site.crt
+   sudo install -m 600 -o root -g root site.key /etc/ssl/{{ project_slug }}/site.key
+   rm -f site.key site-leaf.crt site-ca.crt site-intermediate.crt ca-* bundle.pfx password.txt
+   ```
+5. **Point Nginx at them.** The template's Nginx runs in a container; mount that folder read-only
+   and change the two `ssl_certificate` lines. Test before reloading: `docker compose exec nginx nginx -t`.
+   See [08 Variations](08-variations.md) for Nginx on the host instead.
+6. **Renewal is yours to track.** Nothing renews it for you. Put the expiry date in
+   `docs/RUNBOOK.md`, set a calendar reminder 45 days before, and add an alert 30 days before (the
+   monitoring stack can probe the certificate with its blackbox exporter). The failure is silent
+   until the day it lapses and every browser shows a warning.
+7. **Renewing**: back up the installed pair first, repeat steps 2 to 4, reload Nginx, and run the
+   check at the top of this page. Keep the backup until the new certificate has served traffic.
+
+## Check list after any certificate change
+
+- [ ] The check at the top of this page shows the new dates and the expected issuer
+- [ ] `curl -Iv https://{{ domain }}` finishes without a certificate warning
+- [ ] The private key is not readable by other users (`ls -l`), and no copy is left in a home folder
+- [ ] The expiry date and the next action are written in `docs/RUNBOOK.md`

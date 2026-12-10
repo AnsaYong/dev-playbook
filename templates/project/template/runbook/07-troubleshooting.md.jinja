@@ -1,0 +1,148 @@
+# 07 Troubleshooting
+
+**Work from the outside in, one layer at a time, and verify each before moving on.** Most outages
+are found in the first three steps. Do not run a destructive command until you know which layer is
+broken and what the command will remove.
+
+```
+1. Can I reach the host at all?        ping, ssh, the hypervisor console
+2. Is the host healthy?                disk, memory, time, failed services
+3. Firewall and network                ufw, fail2ban, routes, DNS
+4. Docker                              the daemon, networks, volumes
+5. The containers                      compose ps, logs, health
+6. Database                            reachable, migrated, disk
+7. The application                     /health/ready, then the logs
+8. Nginx and TLS                       502/504, certificate dates
+9. The outside world                   DNS, the client's network, the browser
+```
+
+For the exact outputs, run `docker compose ps` and read `docs/RUNBOOK.md` ("Symptoms → actions") first.
+Everything below is a command you can paste; `<angle brackets>` are for you to fill in.
+
+## 1–2. The host
+
+```bash
+uptime; nproc; free -h; df -h; df -ih            # load, CPUs, memory, disk, inodes (full inodes look like a full disk)
+timedatectl                                      # clock synchronised? Wrong time breaks TLS and sign-in
+systemctl --failed
+sudo journalctl -p err -b --no-pager | tail -50  # errors since the last boot
+last reboot | head -3                            # did it restart without you?
+journalctl --disk-usage
+```
+
+A full disk is the most common cause of a sudden, odd failure (databases stop, containers will not
+start). `docker system df` shows what Docker holds; `du -xh --max-depth=1 /var | sort -h | tail`
+shows the rest. Clean with `docker image prune -a --filter until=720h`; never `docker system prune --volumes`.
+
+## 3. Firewall, SSH, network
+
+```bash
+sudo ufw status numbered
+sudo journalctl -k --since "30 minutes ago" | grep -Ei 'UFW|DROP|REJECT'   # what the firewall refused
+sudo fail2ban-client status sshd                                           # banned addresses
+sudo fail2ban-client set sshd unbanip <address>                            # release an address
+ip -4 addr; ip -4 route                                                    # this host's addresses and routes
+getent hosts {{ domain }}                                                  # what the name resolves to here
+sudo ss -tlnp | grep -E ':(22|80|443)\b'                                   # who is listening
+```
+
+**SSH times out:** work down the path: the client's network → DNS → the route → the server's
+interface → `ufw` → is `sshd` listening on 22 → does the key authenticate → does the user have rights.
+`sudo journalctl -u ssh --since "30 minutes ago"` (from the console) shows rejected attempts.
+
+## 4. Docker
+
+```bash
+systemctl status docker --no-pager
+docker info | grep -Ei 'logging driver|storage driver|live restore'
+docker network ls; docker volume ls
+docker compose config --quiet && echo "compose file is valid"
+```
+
+`docker compose config` prints secrets in full when it prints the file: never paste its output.
+
+## 5. The containers
+
+```bash
+cd /opt/{{ project_slug }}
+docker compose ps                                  # state and health
+docker compose logs --since 30m <service>          # one service
+docker compose logs --since 30m | grep -Ei 'error|fatal|traceback'
+docker inspect --format '{% raw %}{{.State.OOMKilled}} {{.State.ExitCode}}{% endraw %}' <container>   # killed for memory?
+docker stats --no-stream                           # memory and CPU against the limits
+docker compose exec backend getent hosts db        # can one service find another by name?
+```
+
+A container that restarts in a loop is told apart by `docker compose ps` (`Restarting`) and by its
+last log lines. A container killed for memory shows `true` for OOMKilled: raise its limit in the
+compose file, in git, and deploy.
+
+## 6. The database
+
+```bash
+docker compose exec db pg_isready
+docker compose logs --since 30m db | tail -40
+docker compose exec db df -h /var/lib/postgresql/data
+```
+
+Migrations: a 503 from `/health/ready` with `migrations` pending means run `make migrate`.
+{% if multi_tenant -%}
+`rls: unsafe database role` means the application connects as a role that bypasses row-level
+security: run `make db-roles` and check `POSTGRES_USER` in `.env`.
+{%- endif %}
+
+## 7. The application
+
+```bash
+curl -i http://127.0.0.1:${HTTP_PORT:-8080}/health/live    # the process is up
+curl -i http://127.0.0.1:${HTTP_PORT:-8080}/health/ready   # and its dependencies
+docker compose logs backend --since 15m
+```
+
+The logs are structured JSON, one object per line. Filter with `grep` or `jq`:
+`docker compose logs backend --no-log-prefix --since 1h | jq -r 'select(.level=="ERROR") | .msg'`.
+
+If you changed `.env` and nothing changed: containers read it when they are created.
+`docker compose up -d <service>` recreates it ([04](04-deploy-and-rollback.md)).
+
+If the application sends email: the symptoms are users who never receive a reset or a
+confirmation. Find the attempt in the backend logs, then test the server from inside the container
+(`docker compose exec backend sh`): can it resolve and reach the mail host and port? Check the TLS
+mode matches the port (465 implicit, 587 STARTTLS), that the mail server allows the sending
+address, and that the sender domain has SPF/DKIM records, or messages are accepted and then
+dropped as spam.
+
+## 8. Nginx and TLS
+
+```bash
+docker compose logs --since 15m nginx
+docker compose exec nginx nginx -t                 # is the configuration valid?
+curl -Iv https://{{ domain }} 2>&1 | head -30
+echo | openssl s_client -connect {{ domain }}:443 -servername {{ domain }} 2>/dev/null | openssl x509 -noout -dates
+```
+
+- **502 Bad Gateway:** Nginx is up but cannot reach the backend. Is the backend running and healthy
+  (step 5)? Does the upstream name and port in the Nginx configuration match the compose service?
+- **504 Gateway Timeout:** the backend is reachable but slow or stuck: look at its logs and at CPU, memory and the database.
+- **Certificate errors:** dates, hostname and chain, in [05](05-certificates.md).
+
+## 9. From the outside
+
+```bash
+getent hosts {{ domain }}              # from the server
+nslookup {{ domain }}                  # from your own machine: does the address match `ip -4 addr` on the server?
+curl -v https://{{ domain }}/ 2>&1 | head -20
+```
+
+If only one user sees the problem, it is their network, a corporate proxy or an old cached name.
+Ask for the time and a screenshot of the error, and compare with the logs at that minute.
+
+## Collect evidence before you change anything
+
+```bash
+mkdir -p /var/log/{{ project_slug }}/incident && cd /var/log/{{ project_slug }}/incident
+docker compose -f /opt/{{ project_slug }}/compose.yml logs --no-color > "logs-$(date +%F-%H%M).txt"
+```
+
+Keep it (it may be needed for a postmortem, or for a breach notice: stage 11). Then write the
+timeline as you go: what you saw, what you tried, what changed, with times.

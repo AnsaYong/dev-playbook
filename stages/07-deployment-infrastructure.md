@@ -23,6 +23,32 @@ Backups: cron → scripts/backup.sh → local volume + off-site copy
 - [ ] Time sync (chrony/systemd-timesyncd) on
 - [ ] Host-level monitoring via node-exporter
 - [ ] Hostname, IP, owner, access contacts recorded in project `docs/RUNBOOK.md`
+- [ ] Folders and logs follow the layout above; the project's `runbook/` is current and its exceptions are written down
+
+## Where things live on the server
+
+One layout for every project, so anyone who knows Linux knows where to look
+([ADR-0010](../adr/0010-server-runbook-in-the-project.md)). The generated project's
+`runbook/02-filesystem-layout.md` is the full table; in short:
+
+| What | Where |
+|---|---|
+| Code, compose files, scripts, `.env` | `/opt/<project>` |
+| Backups | `/var/backups/<project>` (`BACKUP_DIR` in `.env`) |
+| Logs the host writes (backup and restore-test output) | `/var/log/<project>/`, rotated by `/etc/logrotate.d/<project>` |
+| Application logs | standard output, kept and rotated by Docker |
+
+A job that runs as the deploy user cannot create a file directly in `/var/log`, which is why the
+folder exists and is owned by that user.
+
+## The server runbook
+
+Every project carries `runbook/`, a guide written so that someone who did not build the system can
+rebuild the server and find what is wrong: host baseline, layout, first deploy, deploy and rollback,
+certificates, monitoring and verification, troubleshooting from the outside in, variations (host
+Nginx, a certificate from the client's IT department, a plain-HTTP window, no registry access) and
+how to bring an existing server to the layout. `docs/RUNBOOK.md` stays the one-page entry point.
+The server-level steps are guidance until a disaster-recovery drill on a real server proves them.
 
 ## Compose conventions
 

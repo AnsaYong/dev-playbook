@@ -1,6 +1,7 @@
 # {{ project_name }} — Runbook
 
-Written so that someone who isn't me can operate and recover this system.
+Written so that someone who isn't me can operate and recover this system. The server detail (host
+setup, folders and logs, certificates, deploying, troubleshooting) is in [`runbook/`](../runbook/README.md).
 
 ## Facts
 
@@ -8,7 +9,7 @@ Written so that someone who isn't me can operate and recover this system.
 |---|---|
 | Production URL | https://{{ domain }} |
 | Host | `<hostname / IP>` — Ubuntu 24.04, `<vCPU/RAM/disk>` |
-| Install path | `/opt/{{ project_slug }}` |
+| Install path | `/opt/{{ project_slug }}` (logs: `/var/log/{{ project_slug }}/`, backups: `/var/backups/{{ project_slug }}`) |
 | Owner / on-call | {{ author_name }} — `<phone>` |
 | Client IT contact | `<name, phone, email>` |
 | Secrets | password manager vault `<name>` (never in git) |
@@ -31,11 +32,14 @@ Written so that someone who isn't me can operate and recover this system.
 | Software bill of materials and licence check | `make sbom` (writes `sbom/`) |
 | Personal-data requests | `scripts/privacy.sh` and `docs/PRIVACY.md` |
 
-## Scheduled jobs (root or deploy-user crontab)
+## Scheduled jobs (the deploy user's crontab)
+
+The log folder must exist and belong to that user (`runbook/01-host-baseline.md`, step 6), and
+`runbook/logrotate/{{ project_slug }}` rotates it.
 
 ```
-15 1 * * *  cd /opt/{{ project_slug }} && scripts/backup.sh       >> /var/log/{{ project_slug }}-backup.log 2>&1
-30 3 * * 0  cd /opt/{{ project_slug }} && scripts/restore-test.sh >> /var/log/{{ project_slug }}-restore-test.log 2>&1
+15 1 * * *  cd /opt/{{ project_slug }} && scripts/backup.sh       >> /var/log/{{ project_slug }}/backup.log 2>&1
+30 3 * * 0  cd /opt/{{ project_slug }} && scripts/restore-test.sh >> /var/log/{{ project_slug }}/restore-test.log 2>&1
 ```
 
 ## Symptoms → actions

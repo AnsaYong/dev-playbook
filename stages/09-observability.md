@@ -10,7 +10,7 @@
 | Dashboards | Grafana | one dashboard per project: traffic, errors, latency p95, DB, host |
 | Alerts | Alertmanager → email + Telegram/Slack | only actionable alerts |
 | External uptime | Uptime Kuma (self-hosted elsewhere) or UptimeRobot/Better Stack | checks `/health/ready` from outside the host |
-| Logs | Docker json-file with rotation; structured JSON logs from the backend | add Loki only when grep stops being enough |
+| Logs | Docker json-file with rotation; structured JSON logs from the backend. Files the host itself writes (cron output) go to `/var/log/<project>/` with a logrotate rule | add Loki only when grep stops being enough |
 | Errors | Sentry (or self-hosted GlitchTip) | stack traces with release tag |
 
 **Key point:** monitoring that runs on the same host can't tell you the host is down.

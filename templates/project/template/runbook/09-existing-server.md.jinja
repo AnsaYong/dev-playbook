@@ -1,0 +1,53 @@
+# 09 Bring an existing server to this layout
+
+For a system that was deployed some other way (different folders, logs written wherever the
+application put them, jobs in a place nobody remembers). The aim is the layout in
+[02](02-filesystem-layout.md) with **no change to behaviour** and a way back at every step. Do it
+in a quiet window, one step at a time, and write down what you did.
+
+## 1. Find out what is there
+
+```bash
+sudo ls -la /opt /srv /var/www /home/*/ 2>/dev/null | head -50      # where is the code?
+sudo find / -xdev -name '*.log' -mtime -2 -size +1k 2>/dev/null | grep -v '^/var/log/\(journal\|apt\)' | head -30   # who writes logs where?
+crontab -l; sudo crontab -l; ls /etc/cron.d/                         # scheduled jobs, for every user
+systemctl list-timers --all --no-pager; systemctl list-units --type=service --state=running --no-pager | grep -iv 'systemd\|dbus\|ssh'
+docker compose ps; docker volume ls
+ls /etc/nginx/sites-enabled/ 2>/dev/null
+```
+
+Write the answers in a table: what it is, where it is now, where it should be.
+
+## 2. Make the safety net first
+
+- Take a backup, copy it off the server, and prove it restores (`make restore-test`).
+- Copy the current `.env` and any certificate files to the password manager.
+- Note the current state: `docker compose ps`, `ls -l` of the folders you will touch.
+
+## 3. Move one thing at a time
+
+Do these in this order (lowest risk first). After each step, run the five checks in
+[06](06-monitoring-and-verification.md).
+
+1. **Create the standard folders** ([01](01-host-baseline.md), step 6). Nothing uses them yet.
+2. **Host-written logs.** Change the cron lines (or timer units) so their output goes to
+   `/var/log/{{ project_slug }}/<job>.log`, install the logrotate rule, and run
+   `sudo logrotate --debug /etc/logrotate.d/{{ project_slug }}`. Leave the old log files where they
+   are until the new ones have appeared; then archive them and delete the old ones.
+3. **Application logs.** If the application writes its own files inside the container or on the
+   host, change it to write to standard output instead, and read it with `docker compose logs`.
+   Where that is not possible, bind-mount `/var/log/{{ project_slug }}/` into the container and add the files to the logrotate rule.
+4. **Backups.** Stop the backup job. Move the dumps (`mv` within one disk is instant) to
+   `/var/backups/{{ project_slug }}`, set `BACKUP_DIR` in `.env`, run `make backup` and
+   `make restore-test`, then start the job again. Update any job that copies them off the server.
+5. **Scheduling.** The template's reference is cron, with output in the standard log folder. A
+   systemd timer is an acceptable local choice if it does the same work, catches up after downtime
+   (`Persistent=true`), logs to the journal or the standard folder, and is written in the runbook. Do not run both.
+6. **The install folder.** Moving it is the riskiest change: units, Nginx files and scripts often
+   hold its path. Leave it where it is unless there is a reason, and record it in `docs/RUNBOOK.md`.
+   If you do move it, change every file that names it in the same step and reboot to prove boot works.
+
+## 4. Record it
+
+Update the facts and the scheduled jobs in `docs/RUNBOOK.md`, tick the host baseline in
+`docs/READINESS.md`, and put the differences that remain in [08 Variations](08-variations.md).

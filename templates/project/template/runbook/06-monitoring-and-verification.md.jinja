@@ -1,0 +1,59 @@
+# 06 Monitoring and verification
+
+Two questions, asked at different times: *did this deploy work?* (right after a change) and *is
+it still healthy?* (all the time). Playbook stage 09 has the reasoning and the alert list.
+
+## After every deploy: five checks, in this order
+
+```bash
+cd /opt/{{ project_slug }}
+docker compose ps                                              # 1. every service "running" or "healthy"
+curl -fsS http://127.0.0.1:${HTTP_PORT:-8080}/health/ready      # 2. {"status":"ok", ...} and HTTP 200
+curl -fsSI https://{{ domain }}/ | head -1                      # 3. HTTP 200 through the real name and certificate
+docker compose logs backend --since 10m | grep -ci error        # 4. no new errors (a number near 0)
+tail -3 .deploy/history.log                                     # 5. the line says "deployed vX.Y.Z", not "FAILED"
+```
+
+Then do one real action in the application (log in, open a record). A passing health check proves
+the process and its database; it does not prove your change.
+
+What `/health/ready` checks: the database answers, the migrations are applied{% if multi_tenant %}, and row-level
+security is in force for the database role the application uses{% endif %}. A 503 names the failing check in
+its `checks` field.
+
+## Every day, without effort
+
+- **Alerts reach you.** Alertmanager is configured with a receiver, and a test alert has arrived on
+  your phone (`docs/READINESS.md`). An alert nobody receives is not monitoring.
+- **An outside check watches `/health/ready`.** A monitor on the same server cannot report that the
+  server is down.
+- **Backups are young.** The backup age is exported as a metric and alerts after 26 hours without a success.
+  By hand: `ls -lt /var/backups/{{ project_slug }} | head -3` and `tail /var/log/{{ project_slug }}/backup.log`.
+- **The restore test is green.** `tail /var/log/{{ project_slug }}/restore-test.log` after each Sunday.
+
+## Looking at the dashboards
+
+Grafana, Prometheus and Alertmanager listen on `127.0.0.1` only. Reach them with a tunnel from your
+own machine and never open the ports in the firewall:
+
+```bash
+ssh -L 3000:127.0.0.1:3000 deploy@<server>      # then open http://localhost:3000
+ssh -L 9090:127.0.0.1:9090 deploy@<server>      # Prometheus: Status → Targets must all be "UP"
+```
+
+Start the monitoring stack with `make monitoring`. Prometheus keeps its data for a limited time
+and that data is not backed up: it is evidence about the recent past, not a record.
+
+## Host health in four commands
+
+```bash
+df -h /  /var/lib/docker  /var/backups/{{ project_slug }}     # disks; alert is at 15 % free
+free -h                                                       # memory; look at "available"
+uptime                                                        # load against the number of CPUs (nproc)
+systemctl --failed                                            # anything systemd gave up on
+```
+
+## What to write down
+
+When a check taught you something (a threshold that was wrong, an alert that was noise), change the
+alert rule in `monitoring/alerts.yml` in git, not just your habits.

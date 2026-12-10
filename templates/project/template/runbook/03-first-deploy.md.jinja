@@ -1,0 +1,77 @@
+# 03 First deploy
+
+From a server that passes [01 Host baseline](01-host-baseline.md) to a running system. The server
+pulls versioned images from the registry; it never builds code. `make deploy` takes a backup,
+migrates, starts the release, waits for `/health/ready` and rolls back by itself if it does not
+answer.
+
+## 1. Get the code and the secrets onto the server
+
+```bash
+cd /opt && git clone https://github.com/{{ github_owner }}/{{ project_slug }}.git {{ project_slug }}
+cd /opt/{{ project_slug }} && git checkout vX.Y.Z        # the release you are deploying
+cp .env.example .env && chmod 600 .env
+```
+
+Edit `.env`: replace every `CHANGE_ME` with a long random value (`openssl rand -base64 32`), and set
+
+- `BACKUP_DIR=/var/backups/{{ project_slug }}`
+- `REGISTRY` and, for the off-site copy, `RESTIC_REPOSITORY` and `RESTIC_PASSWORD_FILE` (a file the deploy user can read)
+
+Store the finished `.env` in the password manager now, not later: it is the one file you cannot
+get back from git.
+
+The images are in a private registry. Log in once, with a token that can only read packages:
+
+```bash
+docker login ghcr.io -u <your-github-user>
+```
+
+{% if use_tls -%}
+## 2. A temporary certificate
+
+Nginx cannot start without a certificate, and Let's Encrypt cannot issue one until Nginx answers
+on port 80. Break the loop with a throwaway certificate, then replace it after the first deploy:
+
+```bash
+make tls-init STEP=dummy
+```
+
+{% endif -%}
+## {% if use_tls %}3{% else %}2{% endif %}. Deploy
+
+```bash
+make deploy TAG=vX.Y.Z
+```
+
+On an empty server this starts the database, takes a (first, empty) backup, applies the
+migrations, starts the release and waits for it to be healthy. The output ends with `deploy OK`.
+If it ends with `rolling back`, nothing is running yet to roll back to: read the log it printed,
+fix the cause and run it again.
+{% if use_tls %}
+## 4. The real certificate
+
+```bash
+make tls-init STEP=issue EMAIL=you@example.com
+```
+
+Real certificates are rate limited. Rehearse first with
+`scripts/tls-init.sh issue you@example.com --staging` (browsers do not trust staging
+certificates). More in [05 Certificates](05-certificates.md).
+{% endif %}
+## {% if use_tls %}5{% else %}3{% endif %}. Schedule the jobs and rotate their logs
+
+```bash
+crontab -e      # as the deploy user; paste the two lines from docs/RUNBOOK.md ("Scheduled jobs")
+sudo install -m 644 -o root -g root runbook/logrotate/{{ project_slug }} /etc/logrotate.d/{{ project_slug }}
+sudo logrotate --debug /etc/logrotate.d/{{ project_slug }}
+```
+
+## {% if use_tls %}6{% else %}4{% endif %}. Prove it
+
+Run the checks in [06 Monitoring and verification](06-monitoring-and-verification.md), take a
+manual backup (`make backup`) and confirm that `make restore-test` passes. Then fill in the
+facts table in `docs/RUNBOOK.md`.
+
+A system is not live until `docs/READINESS.md` is complete, including a disaster-recovery drill
+from a **different** server. The drill is what proves this folder.

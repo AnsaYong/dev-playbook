@@ -1,0 +1,48 @@
+# 02 Filesystem layout
+
+One place for each kind of file, following the Linux Filesystem Hierarchy Standard (FHS), so
+anyone who knows Linux knows where to look. `{{ project_slug }}` is the project's short name.
+
+| What | Where | Owner and mode | Notes |
+|---|---|---|---|
+| Code, compose files, scripts, this runbook | `/opt/{{ project_slug }}` | `deploy`, 755 | a `git clone`; nothing is edited here by hand |
+| Secrets | `/opt/{{ project_slug }}/.env` | `deploy`, 600 | never in git or an image; a copy is in the password manager |
+| Release state | `/opt/{{ project_slug }}/.deploy/` | `deploy` | `current_tag`, `previous_tag`, `history.log` (written by `scripts/deploy.sh`) |
+| Metrics written by scripts | `/opt/{{ project_slug }}/.metrics/` | `deploy` | read by node-exporter; backup age and size |
+| Database backups | `/var/backups/{{ project_slug }}` | `deploy`, 700 | set `BACKUP_DIR` in `.env` (the default is the `backups/` folder in the install folder) |
+| Logs written by the host | `/var/log/{{ project_slug }}/` | `deploy`, 750 | `backup.log`, `restore-test.log`; rotated by `/etc/logrotate.d/{{ project_slug }}` |
+| Application logs | Docker's `json-file` driver | root | `docker compose logs`; 10 MB × 5 files per container |
+| Docker images, volumes | `/var/lib/docker` | root | a separate disk if you can; `docker system df` |
+| Log rotation rules | `/etc/logrotate.d/{{ project_slug }}` | root, 644 | copied from `runbook/logrotate/{{ project_slug }}` |
+| Docker daemon settings | `/etc/docker/daemon.json` | root | log limits, address ranges |
+| SSH hardening | `/etc/ssh/sshd_config.d/10-hardening.conf` | root | |
+| Scheduled jobs | the deploy user's crontab (`crontab -e`) | `deploy` | the lines are in `docs/RUNBOOK.md` |
+
+## Why logs are split in two
+
+The application writes to its standard output, as every container should. Docker keeps it, rotates
+it and lets you read it with one command from the install folder, and nothing needs to be
+configured inside the application. That covers `backend`, Nginx, the database and Keycloak.
+
+Only files that **the host itself writes** go under `/var/log/{{ project_slug }}/`: the output of
+the cron jobs. They need a folder the deploy user can write to (a job running as that user cannot
+create a file directly in `/var/log`) and a rotation rule, or they grow for ever. Do not make the
+application write its own log files inside the containers: they are lost when the container is
+replaced, and they need a second rotation rule.
+
+System logs (`auth.log`, the kernel and the services that systemd runs) stay where the operating
+system puts them and are read with `journalctl` (see [07 Troubleshooting](07-troubleshooting.md)).
+
+## Rules
+
+- A new file goes in the row it belongs to. If nothing fits, add a row here in the same commit.
+- Nothing under `/opt/{{ project_slug }}` is changed on the server except `.env` and the state
+  folders. Changes go through git, then `make deploy`.
+- Backups never live only on the server that they protect: see playbook stage 10 and the off-site
+  settings in `.env`.
+- If the cron jobs run as a user other than the one that owns `/var/log/{{ project_slug }}/`, the
+  redirect fails silently and you find out when you need the log. Check with
+  `ls -l /var/log/{{ project_slug }}/` after the first night.
+- If the deploy user's cron runs `scripts/backup.sh` with off-site copies, the file named by
+  `RESTIC_PASSWORD_FILE` in `.env` must be readable by that user (the example value points into
+  `/root`, which it cannot read).

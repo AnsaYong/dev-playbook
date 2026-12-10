@@ -1,0 +1,85 @@
+# 08 Variations
+
+Real servers differ from the template's default. These are the differences that came up in
+practice, each with what it costs you. **All of them are guidance**: the template's tests cover
+the default (Nginx in a container, pull-based deploy). When you use one, write it down in
+`docs/RUNBOOK.md` under "Facts", and add the file or step that differs to this page.
+
+## Nginx on the host instead of in a container
+
+Use it when the host already runs Nginx for other sites, or when the certificate is managed at
+host level.
+
+- Install `nginx` from apt, put the site in `/etc/nginx/sites-available/{{ project_slug }}`, link it
+  into `/etc/nginx/sites-enabled/` and remove the `default` site.
+- It proxies to the backend on `127.0.0.1:<port>`, so the backend's port must be published on the
+  loopback address only (`127.0.0.1:8000:8000`), never on all interfaces.
+- Serve the built frontend files from a folder on the host, or keep the template's Nginx container
+  for the static files only.
+- **Deploys never touch it.** `make deploy` knows nothing about the host's Nginx: a changed site file
+  is copied and applied by hand: `sudo nginx -t && sudo systemctl reload nginx`. Never reload without
+  the test.
+- Its logs are in `/var/log/nginx/`, rotated by the package's own rule; read them with `tail` or `journalctl -u nginx`.
+
+## A certificate from the client's IT department
+
+See [05 Certificates](05-certificates.md). The differences that follow from it: no port 80 is
+needed (open it only if you want a redirect), and renewal is a human task with a date.
+
+## A plain-HTTP window while waiting for a certificate
+
+Sometimes the application must be reachable before the certificate arrives. It is a short bridge,
+not a mode:
+
+- Traffic, including passwords and session cookies, is readable on the network. Use it only with
+  test accounts and **no real data**.
+- Open port 80 to the internal address range only, never to the internet:
+  `sudo ufw allow from <internal-range> to any port 80 proto tcp`.
+- The application's "secure cookie", "trusted origin" and base-URL settings must say `http` for the
+  window and be set back to `https` afterwards (recreate the containers: [04](04-deploy-and-rollback.md)).
+- Closing it is part of the same task: `sudo ufw delete allow from <internal-range> to any port 80 proto tcp`,
+  switch Nginx to the HTTPS site, and check `sudo ufw status verbose`.
+
+## The server cannot reach the registry (or you are not allowed to pull)
+
+`scripts/deploy.sh` pulls images, so it needs the registry. Some clients forbid a production server
+from reaching the internet. Options, from least to most work:
+
+1. Allow outbound access to the registry's address only, and say so in the client's firewall request.
+2. Run a registry on a machine the server can reach (a mirror inside the client's network).
+3. Build on your own machine and copy the images (`docker save` and `docker load` over SSH), and
+   change `scripts/deploy.sh` to skip the pull. The template does not support this today; the playbook lists
+   it among its open items.
+
+The pattern some deployments use instead, copying the source with `rsync` and building on the
+server, is deliberately **not** the default: the server needs a compiler toolchain, what runs is not
+an image you tested, and a half-copied tree can be what runs. If you must, keep `.env` out of the
+copy, check for pending migrations before restarting anything, and ask for confirmation before
+applying one.
+
+## A copy of the backups on your own machine
+
+When object storage is not allowed, copy the dumps off the server by hand or on a schedule from a
+machine you control (run it **there**, not on the server):
+
+```bash
+rsync -av --include='app-*.dump' --exclude='*' deploy@<server>:/var/backups/{{ project_slug }}/ ./backups-{{ project_slug }}/
+```
+
+`rsync` only fetches what is new and never deletes your copies, so your history outlives the
+server's retention. The disk that holds them must be encrypted: a dump is the whole database.
+This is an off-site copy, but it is not the encrypted, automatic one `restic` gives you.
+
+## A server smaller than the baseline
+
+The memory and CPU limits in `compose.yml` assume the baseline in stage 07. On a smaller server
+lower them in git (and the database settings with them), and write the size and the date in
+`docs/RUNBOOK.md`. Revisit the limits whenever the server is resized.
+
+## Starting the stack at boot
+
+Nothing extra is needed: Docker starts at boot and every service has `restart: unless-stopped`.
+A systemd unit that runs `docker compose up -d` adds one lifecycle command
+(`systemctl status`) and ordering after the network, at the cost of a second thing that can disagree
+with Docker. Add it only if the client's operations team expects to manage services through systemd,
+and test it by rebooting the server in a quiet window.

@@ -1,0 +1,13 @@
+# Rotation for the files the host itself writes (the cron jobs' output). Application logs are
+# kept and rotated by Docker. Install: runbook/01-host-baseline.md, step 6.
+# `su` is required because the folder belongs to the deploy user, not root.
+/var/log/{{ project_slug }}/*.log {
+    su deploy deploy
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 640 deploy deploy
+}
