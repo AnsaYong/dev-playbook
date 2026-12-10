@@ -1,0 +1,48 @@
+# {{ project_name }} — server runbook
+
+How this system is installed on a Linux server, how it is deployed, and how to find out what is
+wrong when it breaks. It is written so that someone who did not build the system can follow it.
+[`docs/RUNBOOK.md`](../docs/RUNBOOK.md) is the one-page version (facts, symptoms, incidents,
+disaster recovery); this folder holds the detail behind it.
+
+Status of the commands here: everything that `scripts/` or `make` runs is tested by the playbook.
+Server-level steps (users, firewall, certificates, units) are **guidance**: they were written from
+real deployments, and are only proved when you do a disaster-recovery drill on a real server and
+write the date in `docs/RUNBOOK.md`. If a step does not work as written, fix it here in the same
+commit.
+
+## Read in this order
+
+1. [01 Host baseline](01-host-baseline.md): the server before the application goes on it.
+2. [02 Filesystem layout](02-filesystem-layout.md): where everything lives, and who owns it.
+3. [03 First deploy](03-first-deploy.md): from an empty, hardened server to a running system.
+4. [04 Deploy and roll back](04-deploy-and-rollback.md): every release after the first.
+5. [05 Certificates](05-certificates.md): getting and renewing TLS certificates.
+6. [06 Monitoring and verification](06-monitoring-and-verification.md): how to know it works.
+7. [07 Troubleshooting](07-troubleshooting.md): from the outside in, with the commands.
+8. [08 Variations](08-variations.md): host Nginx, a company certificate, no registry, a plain-HTTP window.
+9. [09 Bring an existing server to this layout](09-existing-server.md): when it was deployed some other way.
+
+## Conventions used in every file
+
+- `{{ project_slug }}` is the project's short name. It is the name of the install folder, the log
+  folder, the backup folder and the cron log files, so one `grep {{ project_slug }}` finds everything.
+- Commands run as the **deploy user** (called `deploy` here) unless they start with `sudo`. The
+  deploy user is not root, has an SSH key and no password login, and is in the `docker` group.
+  Membership of that group is equivalent to root on the host: treat the account like root.
+- Change one layer at a time and check the result before going on. Do not run a destructive command
+  (`down -v`, `rm -rf`, `docker system prune`) until you know what it will remove.
+- Secrets are never typed into a document, a chat or a commit. They live in `.env` on the server
+  (mode 600) and in the password manager.
+
+## Quick reference
+
+| I want to… | Run |
+|---|---|
+| See what is running | `docker compose ps` in `/opt/{{ project_slug }}` |
+| Read the application's logs | `docker compose logs backend --since 1h` |
+| Read what the host wrote (backups, restore tests) | `ls /var/log/{{ project_slug }}/` |
+| Check it answers | `curl -fsS http://127.0.0.1:${HTTP_PORT:-8080}/health/ready` |
+| Deploy a release | `make deploy TAG=vX.Y.Z` |
+| Go back one release | `make rollback` |
+| Take a backup now | `make backup` |

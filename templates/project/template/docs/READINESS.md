@@ -36,6 +36,7 @@ Project: ________  Owner: ________  Target go-live: ________
 
 ## D. Resilience & operations
 - [ ] Host baseline done (07)
+- [ ] Server runbook followed (`runbook/`): standard folders, host logs rotated, cron output in `/var/log/<project>/`, exceptions written down (07, 11)
 - [ ] External uptime check alerting to phone (09)
 - [ ] Alertmanager receiver filled in; a test alert reached my phone (09)
 - [ ] Nightly backup + encrypted off-site copy (10)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nightly backup (stage 10). Cron example (as the deploy user):
-#   15 1 * * * cd /opt/{{ project_slug }} && scripts/backup.sh >> /var/log/{{ project_slug }}-backup.log 2>&1
+#   15 1 * * * cd /opt/{{ project_slug }} && scripts/backup.sh >> /var/log/{{ project_slug }}/backup.log 2>&1
 source "$(dirname "$0")/lib.sh"
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
@@ -15,11 +15,23 @@ fail() {
 }
 trap 'fail "line $LINENO"' ERR
 
+# A dump can fail for a moment while a database changes its own catalog (Keycloak migrates its
+# schema on first start), so it is retried; a failure that persists still fails the backup.
 dump_db() {  # dump_db <service> <db> <user> <outfile>
-  log "dumping $2 from $1"
-  dc exec -T "$1" pg_dump -U "$3" -d "$2" -Fc --no-owner > "$4.partial"
-  [[ -s "$4.partial" ]] || fail "empty dump for $2"
-  mv "$4.partial" "$4"
+  local attempt max=3 pause="${BACKUP_RETRY_SECONDS:-15}"
+  for ((attempt = 1; attempt <= max; attempt++)); do
+    log "dumping $2 from $1 (attempt $attempt of $max)"
+    if dc exec -T "$1" pg_dump -U "$3" -d "$2" -Fc --no-owner > "$4.partial" && [[ -s "$4.partial" ]]; then
+      mv "$4.partial" "$4"
+      return 0
+    fi
+    rm -f "$4.partial"
+    if ((attempt < max)); then
+      log "dump of $2 failed; retrying in ${pause}s"
+      sleep "$pause"
+    fi
+  done
+  fail "dump of $2 failed after $max attempts"
 }
 
 dump_db db "$POSTGRES_DB" backup "$BACKUP_DIR/app-$STAMP.dump"

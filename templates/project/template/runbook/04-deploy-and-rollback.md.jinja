@@ -1,0 +1,47 @@
+# 04 Deploy and roll back
+
+Every release after the first. The checklist before tagging is in `docs/RELEASING.md`.
+
+## Deploy
+
+```bash
+cd /opt/{{ project_slug }}
+git fetch --tags && git checkout vX.Y.Z
+make deploy TAG=vX.Y.Z
+```
+
+What `scripts/deploy.sh` does, in order: backs up the database, pulls the images for the tag, runs
+the migrations, starts the release, waits up to `HEALTH_TIMEOUT` seconds (120 by default) for
+`/health/ready`, and records the result in `.deploy/history.log`. If the release is not healthy
+it starts the previous tag again and exits with an error.
+
+## Roll back
+
+```bash
+make rollback
+```
+
+This redeploys the previous tag (`.deploy/previous_tag`). It does **not** reverse migrations, so a
+migration must work with the code before it as well as after it: add columns before code uses them
+and remove them a release later. If a migration really damaged data, do not roll back: restore a
+backup into a staging database first (`docs/RUNBOOK.md`, "Symptoms → actions").
+
+## What changed since last time?
+
+```bash
+cat .deploy/history.log                # what was deployed, when, and whether it rolled back
+cat .deploy/current_tag .deploy/previous_tag
+docker compose ps                      # what is running now
+```
+
+## Changing `.env`
+
+Containers read `.env` when they are **created**. Editing the file and running
+`docker compose restart` changes nothing; run `docker compose up -d <service>` so the service is
+recreated, then check the value took effect: `docker compose exec backend printenv NAME`.
+
+## Rules
+
+- The server is never edited to fix a bug. Fix it in git, release it, deploy it.
+- Do not deploy on a Friday afternoon, or the day before leave.
+- Do not run `docker compose down -v` on a server: `-v` deletes the database volume.

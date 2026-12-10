@@ -131,7 +131,7 @@ Agree this with the client before go-live and write it in `docs/SUPPORT.md`:
 ## Checklist
 
 - [ ] `docs/SUPPORT.md` filled in: one intake channel, daily triage, user documentation exists
-- [ ] Runbook has: how to restart, rollback, restore, where logs are, who to call at the client
+- [ ] Runbook has: how to restart, rollback, restore, where logs are, who to call at the client (`docs/RUNBOOK.md`, and the server detail in `runbook/`)
 - [ ] Client knows how to report issues and expected response times (put in contract/SLA)
 - [ ] Postmortem template used for any Severity 1 or 2; its actions are GitHub Issues with due dates
 - [ ] Security incident steps and the POPIA contact path are in the project runbook

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps the agent's instructions true. Instructions rot like documentation does, and a stale rule
 # is worse than none: the agent follows it. This checks, with no AI involved:
-#   1. every `make <target>` named in CLAUDE.md, .claude/ or the frontend and backend READMEs exists
+#   1. every `make <target>` named in CLAUDE.md, .claude/, the frontend and backend READMEs or runbook/ exists
 #      in the Makefile;
 #   2. every file or folder named in backticks exists, from the repository root or from the
 #      README's own folder (unless the line says <!-- no-check -->);
@@ -16,6 +16,7 @@ FINAL=0; [[ "${1:-}" == "--final" ]] && FINAL=1
 FILES=(CLAUDE.md)
 while IFS= read -r f; do FILES+=("$f"); done < <(find .claude -type f -name '*.md' -not -path '.claude/reports/*' | sort)
 for f in frontend/README.md backend/README.md; do [[ -f "$f" ]] && FILES+=("$f"); done
+while IFS= read -r f; do FILES+=("$f"); done < <(find runbook -type f -name '*.md' 2>/dev/null | sort)
 problems=0
 bad() { echo "check-claude-md: $*" >&2; problems=$((problems + 1)); }
 

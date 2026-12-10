@@ -9,6 +9,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NAME="pbtest-$FRAMEWORK-mt$MT-kc$KC"
 [[ "$TLS" == "true" ]] && NAME="$NAME-tls"
 WORK="$(mktemp -d)"
+SLUG="$(echo "$NAME" | tr '[:upper:]' '[:lower:]')"
 APP="$WORK/$NAME"
 # The Makefile exports these for real users; the dev containers run as them (Linux bind mounts).
 export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
@@ -54,7 +55,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
+  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
@@ -90,6 +91,26 @@ cp backend/README.md "$WORK/backend-README.md.orig"
 printf '\nRun `make no-such-target`.\n' >> backend/README.md
 must_fail scripts/check-claude-md.sh
 cp "$WORK/backend-README.md.orig" backend/README.md
+scripts/check-claude-md.sh
+
+step "server runbook: documented paths agree with the scripts, the logrotate rule is valid, and a stale reference is caught"
+# Cron output goes to a folder the deploy user owns, never straight into /var/log (a job running as
+# that user cannot create a file there), and every place that names it says the same thing.
+grep -q "/var/log/$SLUG/backup.log" docs/RUNBOOK.md scripts/backup.sh runbook/06-monitoring-and-verification.md
+grep -q "/var/log/$SLUG/restore-test.log" docs/RUNBOOK.md scripts/restore-test.sh
+must_fail grep -rqE "/var/log/$SLUG-" docs scripts runbook
+# The rotation rule is read by the real logrotate (dry run: reads the file, changes nothing).
+lr_out="$(docker run --rm -v "$PWD/runbook/logrotate/$SLUG:/cfg/lr:ro" ubuntu:24.04 sh -c \
+  "apt-get update -qq && apt-get install -y -qq logrotate >/dev/null 2>&1 && useradd -M deploy \
+   && cp /cfg/lr /tmp/lr && chown root:root /tmp/lr && chmod 644 /tmp/lr && mkdir -p /var/log/$SLUG \
+   && logrotate --debug /tmp/lr 2>&1")"
+grep -q "rotating pattern: /var/log/$SLUG/\*.log" <<<"$lr_out" || { echo "$lr_out"; exit 1; }
+must_fail grep -qi "error" <<<"$lr_out"
+# The runbook is held to the same standard as CLAUDE.md: a command or file that does not exist fails.
+cp runbook/README.md "$WORK/runbook-README.md.orig"
+printf '\nRun `make no-such-target`.\n' >> runbook/README.md
+must_fail scripts/check-claude-md.sh
+cp "$WORK/runbook-README.md.orig" runbook/README.md
 scripts/check-claude-md.sh
 
 step "lint and tests (dev image, PostgreSQL 16)"
@@ -315,6 +336,30 @@ SQL
 step "backup and restore test"
 scripts/backup.sh
 scripts/restore-test.sh
+
+step "backup retries a dump that fails for a moment, and still fails when it keeps failing"
+# A stand-in for docker that makes pg_dump on the app database fail: once, or every time.
+SHIM="$WORK/shim"; mkdir -p "$SHIM"
+cat > "$SHIM/docker" <<SH
+#!/usr/bin/env bash
+if [[ "\$*" == *"exec -T db pg_dump"* ]]; then
+  if [[ "\${SHIM_MODE:-}" == always || ! -e "$WORK/shim-failed-once" ]]; then
+    touch "$WORK/shim-failed-once"; echo "pg_dump: error: simulated failure" >&2; exit 1
+  fi
+fi
+exec "$(command -v docker)" "\$@"
+SH
+chmod +x "$SHIM/docker"
+BACKUP_RETRY_SECONDS=1 PATH="$SHIM:$PATH" scripts/backup.sh 2>&1 | tee "$WORK/retry.log"
+grep -q "retrying in 1s" "$WORK/retry.log"
+grep -q "attempt 2 of 3" "$WORK/retry.log"
+[[ -z "$(ls backups/*.partial 2>/dev/null)" ]]
+if BACKUP_RETRY_SECONDS=1 SHIM_MODE=always PATH="$SHIM:$PATH" scripts/backup.sh >"$WORK/retry-fail.log" 2>&1; then
+  echo "a backup that always fails must not succeed" >&2; exit 1
+fi
+grep -q "failed after 3 attempts" "$WORK/retry-fail.log"
+[[ -z "$(ls backups/*.partial 2>/dev/null)" ]]
+scripts/backup.sh   # a normal backup afterwards, so the metric and the files are good again
 
 step "restore into the live database"
 admin_sql "DELETE FROM probe" >/dev/null

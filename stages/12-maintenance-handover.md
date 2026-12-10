@@ -23,7 +23,7 @@ backups included, and telling the client when that is done.
 | Item | Location |
 |---|---|
 | Architecture overview | `docs/ARCHITECTURE.md` |
-| Runbook (deploy, rollback, restore, restart, logs) | `docs/RUNBOOK.md` |
+| Runbook (deploy, rollback, restore, restart, logs) | `docs/RUNBOOK.md` and the folder `runbook/` (server setup, layout, certificates, troubleshooting) |
 | ADRs | `docs/adr/` |
 | Credentials | transferred via password manager share, then rotated |
 | Access list (servers, GitHub, registries, DNS, Keycloak admin, Grafana) | `docs/ACCESS.md` (no secrets) |

@@ -113,6 +113,13 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | VPS | Virtual Private Server | Small rented cloud VM, e.g. for the external uptime checker | ADR-0005 |
 | vCPU | Virtual CPU | CPU cores allocated to a VM | 07 |
 | RAM | Random-Access Memory | — | 07 |
+| CPU | Central Processing Unit | The processor; `nproc` counts its cores on a Linux host | runbook |
+| MB | Megabyte | — | runbook |
+| FHS | Filesystem Hierarchy Standard | The Linux convention for where files belong (`/opt`, `/var/log`, `/var/backups`, `/etc`) | 07, ADR-0010, runbook |
+| VPN | Virtual Private Network | Encrypted link into a client's network; the usual way to reach an internal server | runbook |
+| PEM | Privacy-Enhanced Mail (file format) | Text format for certificates and keys; what Nginx reads | runbook |
+| PKCS | Public-Key Cryptography Standards | `PKCS#12` (`.pfx`) is a password-protected bundle of a certificate and its key; extract it to PEM first | runbook |
+| STARTTLS | (upgrade an open connection to TLS) | How mail on port 587 becomes encrypted, as opposed to port 465 which is encrypted from the start | runbook |
 | GB | Gigabyte | — | 07 |
 | OS | Operating System | — | 07, 11 |
 | IP | Internet Protocol (address) | Network address of the host | 07, 10 |

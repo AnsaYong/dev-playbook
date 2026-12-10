@@ -1,0 +1,131 @@
+# 01 Host baseline
+
+The server before the application goes on it. Ubuntu 24.04 LTS, server edition. Do the steps in
+order; the last section is a checklist to prove each one. Playbook stage 07 gives the reasons.
+
+Do not change the SSH or firewall rules on a remote server until you have a second way in (a
+hypervisor console, or a second open SSH session). A wrong rule locks you out.
+
+## 1. Update and install the base tools
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y curl git ufw fail2ban unattended-upgrades chrony logrotate
+sudo dpkg-reconfigure -plow unattended-upgrades    # turn on automatic security updates
+timedatectl                                          # "System clock synchronized: yes"
+```
+
+Wrong time breaks TLS validation, tokens and log correlation, so `chrony` is not optional.
+
+## 2. The deploy user
+
+```bash
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG sudo deploy        # drop this once you no longer need it
+sudo install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+# put your public key in /home/deploy/.ssh/authorized_keys (mode 600, owner deploy)
+```
+
+One named account per person where more than one person administers the server. No shared
+accounts, and no logging in as root.
+
+## 3. SSH: keys only
+
+Put the settings in a drop-in file so a package upgrade never overwrites them:
+
+```bash
+sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'CONF'
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+CONF
+sudo sshd -t && sudo systemctl reload ssh
+```
+
+Keep your current session open, and open a **new** terminal to confirm you can still log in
+before closing the first one.
+
+## 4. Firewall
+
+Only SSH and the web ports are reachable. Restrict SSH to the networks you administer from
+(`<admin-range>` is the address range of your office or VPN):
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from <admin-range> to any port 22 proto tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 80/tcp        # needed for certbot and the redirect; see 05 if you use a company certificate
+sudo ufw enable
+sudo ufw status verbose
+sudo systemctl enable --now fail2ban
+```
+
+Two facts that surprise people:
+
+- A port that Docker **publishes** (`ports:` in a compose file) is opened by Docker's own firewall
+  rules and bypasses `ufw`. The template therefore publishes only Nginx on all interfaces; the
+  monitoring ports are bound to `127.0.0.1` and reached through an SSH tunnel. Keep it that way: a
+  new service gets `127.0.0.1:` in front of its port unless it must be public.
+- A banned administrator address is released with `sudo fail2ban-client set sshd unbanip <address>`.
+
+## 5. Docker
+
+Install Docker Engine and the Compose plugin from Docker's own apt repository, not the Ubuntu
+`docker.io` package (follow the current instructions at docs.docker.com/engine/install/ubuntu). Then:
+
+```bash
+sudo usermod -aG docker deploy      # log out and in again for it to take effect
+```
+
+Create `/etc/docker/daemon.json`, then `sudo systemctl restart docker`:
+
+```json
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "5" },
+  "live-restore": true
+}
+```
+
+The log limits mean a chatty container can never fill the disk, whatever its compose file says.
+
+**If the server sits on a network that uses the 172.16 to 172.31 address blocks** (many company networks do), Docker's
+default bridge ranges can overlap it and break SSH or routing in ways that look like a network
+fault. Give Docker its own ranges in the same file, from a block your network does not use:
+
+```json
+"bip": "10.200.0.1/16",
+"default-address-pools": [{ "base": "10.201.0.0/16", "size": 24 }]
+```
+
+Check with `ip -4 route` before and after: no Docker range may match a range the host is on.
+Changing this on a server that already runs containers recreates their networks, so do it first.
+
+## 6. Folders, logs and rotation
+
+```bash
+sudo install -d -m 755 -o deploy -g deploy /opt/{{ project_slug }}
+sudo install -d -m 700 -o deploy -g deploy /var/backups/{{ project_slug }}
+sudo install -d -m 750 -o deploy -g deploy /var/log/{{ project_slug }}
+```
+
+After the first deploy (the file arrives with the code), install the log rotation:
+
+```bash
+sudo install -m 644 -o root -g root /opt/{{ project_slug }}/runbook/logrotate/{{ project_slug }} /etc/logrotate.d/{{ project_slug }}
+sudo logrotate --debug /etc/logrotate.d/{{ project_slug }}     # a dry run: reads the file, changes nothing
+```
+
+[02 Filesystem layout](02-filesystem-layout.md) explains each path.
+
+## Checklist
+
+- [ ] `lsb_release -a` says 24.04, and `apt list --upgradable` is empty or understood
+- [ ] `systemctl status unattended-upgrades` is active; `timedatectl` says the clock is synchronised
+- [ ] `ssh root@<server>` is refused, and a password login is refused
+- [ ] `sudo ufw status verbose` shows exactly the rules you intended; `sudo fail2ban-client status` lists `sshd`
+- [ ] `docker run --rm hello-world` works as the deploy user without `sudo`
+- [ ] `docker info | grep -i "logging driver"` says `json-file`; `ip -4 route` shows no overlap with Docker's ranges
+- [ ] The three folders exist with the owners above
+- [ ] Host, address, owner and contacts are written in `docs/RUNBOOK.md`
