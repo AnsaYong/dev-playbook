@@ -337,6 +337,30 @@ step "backup and restore test"
 scripts/backup.sh
 scripts/restore-test.sh
 
+step "backup retries a dump that fails for a moment, and still fails when it keeps failing"
+# A stand-in for docker that makes pg_dump on the app database fail: once, or every time.
+SHIM="$WORK/shim"; mkdir -p "$SHIM"
+cat > "$SHIM/docker" <<SH
+#!/usr/bin/env bash
+if [[ "\$*" == *"exec -T db pg_dump"* ]]; then
+  if [[ "\${SHIM_MODE:-}" == always || ! -e "$WORK/shim-failed-once" ]]; then
+    touch "$WORK/shim-failed-once"; echo "pg_dump: error: simulated failure" >&2; exit 1
+  fi
+fi
+exec "$(command -v docker)" "\$@"
+SH
+chmod +x "$SHIM/docker"
+BACKUP_RETRY_SECONDS=1 PATH="$SHIM:$PATH" scripts/backup.sh 2>&1 | tee "$WORK/retry.log"
+grep -q "retrying in 1s" "$WORK/retry.log"
+grep -q "attempt 2 of 3" "$WORK/retry.log"
+[[ -z "$(ls backups/*.partial 2>/dev/null)" ]]
+if BACKUP_RETRY_SECONDS=1 SHIM_MODE=always PATH="$SHIM:$PATH" scripts/backup.sh >"$WORK/retry-fail.log" 2>&1; then
+  echo "a backup that always fails must not succeed" >&2; exit 1
+fi
+grep -q "failed after 3 attempts" "$WORK/retry-fail.log"
+[[ -z "$(ls backups/*.partial 2>/dev/null)" ]]
+scripts/backup.sh   # a normal backup afterwards, so the metric and the files are good again
+
 step "restore into the live database"
 admin_sql "DELETE FROM probe" >/dev/null
 echo "$POSTGRES_DB" | scripts/restore.sh "$(ls -1t backups/app-*.dump | head -n1)"
