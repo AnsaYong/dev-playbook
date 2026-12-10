@@ -19,6 +19,7 @@ Project: ________  Owner: ________  Target go-live: ________
 - [ ] E2E smoke for login + one core workflow; axe accessibility check passes on every screen, and each main screen was walked with the keyboard (05)
 - [ ] Latency budget agreed; `make loadtest` meets it at expected peak × 3; capacity figure recorded (05)
 - [ ] API changes since go-live are additive, or follow the deprecation policy (04)
+- [ ] `make lint` passes, including the TypeScript check, with no `any` or `@ts-ignore`; `make api-types` leaves nothing to commit (04)
 - [ ] Deploy script with auto-rollback; rollback tested once (06)
 - [ ] Dependabot enabled (06)
 

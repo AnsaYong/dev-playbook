@@ -42,4 +42,4 @@ Staging is optional for internal tools; mandatory once an external client is liv
 | Python deps | pip + `requirements*.txt` (uv as a faster drop-in is fine) |
 | JS deps | npm with committed `package-lock.json` |
 | Task runner | make |
-| Editor | VS Code + Python, ESLint, Docker extensions |
+| Editor | VS Code + Python, ESLint, TypeScript (built in), Docker extensions |

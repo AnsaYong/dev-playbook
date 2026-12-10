@@ -11,7 +11,7 @@ FILL: two to four sentences. What the system is for, who uses it, what makes it 
 terms the agent must not confuse. Then the findings that every output must keep true, for example:
 "a sample belongs to exactly one project", "totals are always computed, never typed in".
 
-Stack: {% if use_fastapi %}FastAPI, SQLAlchemy, Alembic{% else %}Django, Django REST framework{% endif %}, React, PostgreSQL 16, Docker Compose on one VM{% if multi_tenant %}, tenant isolation by row-level security{% endif %}{% if use_keycloak %}, Keycloak for login{% endif %}. Brief: `docs/BRIEF.md`. Design: `docs/ARCHITECTURE.md`. Why each default: `docs/adr/`.
+Stack: {% if use_fastapi %}FastAPI, SQLAlchemy, Alembic{% else %}Django, Django REST framework{% endif %}, React with TypeScript, PostgreSQL 16, Docker Compose on one VM{% if multi_tenant %}, tenant isolation by row-level security{% endif %}{% if use_keycloak %}, Keycloak for login{% endif %}. Brief: `docs/BRIEF.md`. Design: `docs/ARCHITECTURE.md`. Why each default: `docs/adr/`.
 
 ## Authority
 
@@ -55,6 +55,9 @@ approval flow a record must pass through), as a numbered list with what each sta
   deprecation period. (playbook stage 04, `scripts/api-diff.sh`)
 - Silently substitute a default for missing data (`or 0`, `fillna(0)`, an empty string): fail,
   or flag the record. FILL: add the project's own "never" rules here, each with why it exists.
+- Edit `frontend/src/api/schema.d.ts` by hand, or make a type error go away with `any`, an `as`
+  cast you cannot justify, or `@ts-ignore`. Fix the type, or change the backend and run
+  `make api-types`. (`make lint` runs `tsc`; CI checks the file is current)
 - Skip a hook or CI check, force-push `main`, or run a destructive command (`rm -rf`,
   `git reset --hard`, `docker compose down -v`, `DROP`) without asking first.
 
@@ -65,7 +68,7 @@ A change is not complete until its row is cleared. Run `/propagate` to check the
 | If you changed… | You must also update… |
 |---|---|
 | A model or migration | the serializer or schema; `backend/tests/`; `docs/ARCHITECTURE.md` (state inventory) if it adds stored state; `docs/PRIVACY.md` if it holds personal data; `docs/THREAT_MODEL.md` if it is a new entry point{% if multi_tenant %}; the row-level security policy and a cross-tenant test{% endif %} |
-| An API endpoint or serializer | typed response (so `make api-diff` can see it); the frontend caller in `frontend/src/`; `frontend/e2e/`; a deprecation note if a field goes |
+| An API endpoint or serializer | typed response (so `make api-diff` can see it); `make api-types`, and commit `frontend/src/api/schema.d.ts`; every type error `tsc` then reports in `frontend/src/` (that is the list of callers to fix); `frontend/e2e/`; a deprecation note if a field goes |
 | An environment variable or setting | `.env.example`; `compose.yml`; `docs/RUNBOOK.md` if operators must set it; the production config check |
 | A dependency | the lockfile; `docs/DEPENDENCIES.md` (licence and cost); `make sbom` and `make audit` pass |
 | `compose.yml`, a Dockerfile or `nginx/` | `docs/ARCHITECTURE.md`; `docs/RUNBOOK.md`; `make e2e` and `make loadtest` still pass |
@@ -107,7 +110,8 @@ writing new code: standard library, then the framework, then a well-used package
 | Need | Command |
 |---|---|
 | Run locally | `make dev` |
-| Tests, lint | `make test`, `make lint` |
+| Tests, lint (ESLint and the TypeScript check) | `make test`, `make lint` |
+| Frontend types from the backend schema | `make api-types` |
 | Browser, accessibility, load | `make e2e`, `make loadtest` |
 | Breaking API change check | `make api-diff BASE=origin/main` |
 | Licences and bill of materials | `make sbom` |

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Write the OpenAPI schema of a backend checkout to a file. Needs Docker, not a database. One place
+# that knows how the schema is produced, used by api-diff.sh (compatibility) and api-types.sh
+# (frontend types), so the two cannot disagree about what "the schema" is.
+#
+#   scripts/openapi.sh <backend-directory> <output-file>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+# The dev container must run as you, or it cannot write into your (or the CI runner's) temp folder.
+export HOST_UID="${HOST_UID:-$(id -u)}" HOST_GID="${HOST_GID:-$(id -g)}"
+
+SRC="$(cd "${1:?usage: scripts/openapi.sh <backend-directory> <output-file>}" && pwd)"
+OUT_DIR="$(cd "$(dirname "${2:?usage: scripts/openapi.sh <backend-directory> <output-file>}")" && pwd)"
+OUT_NAME="$(basename "$2")"
+
+# The backend runs in the dev image, with the checkout mounted over /app.
+{%- if use_fastapi %}
+docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -T -v "$SRC:/app" -v "$OUT_DIR:/out" backend \
+  sh -c "python -c 'import json; from app.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))' > /out/$OUT_NAME"
+{%- else %}
+docker compose -f compose.yml -f compose.dev.yml run --rm --no-deps -T -v "$SRC:/app" -v "$OUT_DIR:/out" backend \
+  python manage.py spectacular --format openapi-json --file "/out/$OUT_NAME"
+{%- endif %}

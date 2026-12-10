@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff sbom check-agent changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff api-types sbom check-agent changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -60,6 +60,9 @@ loadtest: ## k6 load test against the production-like stack: make loadtest VUS=6
 
 api-diff: ## Fail on a breaking API change versus another branch: make api-diff BASE=origin/main
 	scripts/api-diff.sh $(or $(BASE),origin/main)
+
+api-types: ## Regenerate frontend/src/api/schema.d.ts from the backend schema (run after changing an API)
+	scripts/api-types.sh
 
 changelog: ## Rebuild CHANGELOG.md from commits; before a release: make changelog TAG=v1.2.0
 	docker run --rm -v "$$PWD:/app" -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \

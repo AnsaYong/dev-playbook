@@ -8,7 +8,7 @@ recorded.
 | Layer | Default |
 |---|---|
 | Backend | Python 3.12, Django 5 + Django REST Framework (default), or FastAPI + SQLAlchemy 2 + Alembic when the criteria below say so |
-| Frontend | React 18 + Vite (SPA), served as static files by Nginx |
+| Frontend | React 18 + TypeScript + Vite (SPA), served as static files by Nginx ([ADR-0009](../adr/0009-typescript-frontend-generated-api-types.md)) |
 | Database | PostgreSQL 16; row-level security (RLS) for multi-tenant isolation |
 | Auth | Keycloak (OIDC) when there are external clients/SSO; Django auth for internal Django tools |
 | Reverse proxy | Nginx (TLS termination, security headers, static files) |
@@ -32,7 +32,7 @@ reason outweighs it.**
 | You want auth, sessions and migrations built in | The work is I/O-bound and concurrent: many slow calls, websockets or streaming |
 | You are unsure | A Python model or numeric pipeline is served as a service (see "Deviate when") |
 
-Everything else is identical for both: React/Vite frontend, PostgreSQL with RLS, Keycloak,
+Everything else is identical for both: React/TypeScript/Vite frontend, PostgreSQL with RLS, Keycloak,
 Nginx, Docker Compose, Prometheus/Grafana, backups and the deploy scripts. What differs:
 
 | Concern | Django | FastAPI |

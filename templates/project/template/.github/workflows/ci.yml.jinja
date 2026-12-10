@@ -124,6 +124,8 @@ jobs:
         env:
           ALLOW_BREAKING: ${{ contains(github.event.pull_request.title, '!:') && '1' || '' }}
         run: scripts/api-diff.sh origin/${{ github.base_ref }}
+      - name: Frontend API types match the backend (run `make api-types` if this fails)
+        run: scripts/api-types.sh --check
 
   images:
     needs: [lint, backend, frontend]

@@ -35,6 +35,8 @@ Delete rows for tools no longer used; history lives in git.
 | 06 | Dependabot | dependency updates | SaaS | free | – | 2026-11-08 |
 | 06 | Trivy | image scanning | pinned action | Apache-2.0 | – | 2026-11-08 |
 | 13 | Claude Code (`CLAUDE.md`, `.claude/`) | AI coding agent, its rules and enforced permissions | latest; settings reviewed yearly | commercial subscription | 0008 | 2026-12-08 |
+| 04 | TypeScript, typescript-eslint | frontend language, type check in lint and build | caret range; Dependabot batch (they move together) | Apache-2.0 / MIT | 0009 | 2026-12-08 |
+| 04 | openapi-typescript | frontend API types from the OpenAPI schema (`make api-types`) | caret range | MIT | 0009 | 2026-12-08 |
 | 08 | Trivy (SBOM, licence check) | CycloneDX bill of materials and library licences, via `scripts/supply-chain.sh` | pinned image (aquasec/trivy) | Apache-2.0 | – | 2026-12-08 |
 | 06 | pip-audit / npm audit | dependency CVEs | latest | Apache-2.0 / – | – | 2026-11-08 |
 | 07 | Ubuntu Server | host OS | 24.04 LTS | free | 0004 | 2026-11-08 |
