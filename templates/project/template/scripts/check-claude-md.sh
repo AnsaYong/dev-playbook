@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Keeps the agent's instructions true. Instructions rot like documentation does, and a stale rule
 # is worse than none: the agent follows it. This checks, with no AI involved:
-#   1. every `make <target>` named in CLAUDE.md or .claude/ exists in the Makefile;
-#   2. every file or folder named in backticks exists (unless the line says <!-- no-check -->);
+#   1. every `make <target>` named in CLAUDE.md, .claude/ or the frontend and backend READMEs exists
+#      in the Makefile;
+#   2. every file or folder named in backticks exists, from the repository root or from the
+#      README's own folder (unless the line says <!-- no-check -->);
 #   3. CLAUDE.md still has its required sections, and is not so long that it gets skimmed;
 #   4. with --final: no "FILL:" marker is left.
 #
@@ -13,6 +15,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 FINAL=0; [[ "${1:-}" == "--final" ]] && FINAL=1
 FILES=(CLAUDE.md)
 while IFS= read -r f; do FILES+=("$f"); done < <(find .claude -type f -name '*.md' -not -path '.claude/reports/*' | sort)
+for f in frontend/README.md backend/README.md; do [[ -f "$f" ]] && FILES+=("$f"); done
 problems=0
 bad() { echo "check-claude-md: $*" >&2; problems=$((problems + 1)); }
 
@@ -32,7 +35,7 @@ for f in "${FILES[@]}"; do
       *'<'*|*'*'*|*YYYY*|*'$'*|*' '*|*'{'*|http*|/*|.env|.env.*|.deploy/*|backups/*|sbom/*|.metrics/*|node_modules/*|*.local.json) continue ;;
     esac
     p="${p%%:*}"                 # file.py:12 and file.py:name are fine
-    [[ -e "$p" ]] || bad "$f names '$p', which does not exist"
+    [[ -e "$p" || -e "$(dirname "$f")/$p" ]] || bad "$f names '$p', which does not exist"
   done < <(grep -v 'no-check' "$f" | grep -oE '`[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]*`|`[A-Za-z0-9_-]+\.(md|yml|yaml|sh|json|js|jsx|py|toml)`' | tr -d '`' | sort -u)
 done
 

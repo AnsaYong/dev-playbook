@@ -81,7 +81,7 @@ seed: ## Create demo users for local development (prints the password)
 audit: ## Dependency vulnerability scan
 	$(DCDEV) run --rm --no-deps backend pip-audit -r requirements.txt
 
-check-agent: ## Check that CLAUDE.md and .claude/ still match the repository (before go-live: make check-agent ARGS=--final)
+check-agent: ## Check that CLAUDE.md, .claude/ and the frontend and backend READMEs still match the repository (before go-live: make check-agent ARGS=--final)
 	scripts/check-claude-md.sh $(ARGS)
 
 sbom: ## Build the images, write sbom/*.cdx.json and check library licences

@@ -1,0 +1,33 @@
+# Backend (FastAPI)
+
+FastAPI with SQLAlchemy and Alembic. Run everything from the repository root with `make`; the root
+`README.md` has the quick start and the migration command.
+
+## Layout
+
+- `app/main.py`: the application and its middleware. `app/health.py`: the health routes.
+- `app/api.py`: the versioned routes under `/api/v1`. Add your routers here.
+- `app/security.py`: who the caller is, taken from the access token.
+- `app/audit.py`: the audit log.
+{%- if multi_tenant %}
+- `app/tenancy.py`: tenant isolation by PostgreSQL row-level security. Read its docstring before
+  adding a table that holds tenant data.
+{%- endif %}
+- `migrations/`: Alembic migrations.
+- `tests/`: pytest. `make test` runs them against a throwaway database.
+
+## Adding an endpoint
+
+1. Give the route a return annotation that is a Pydantic model, as `me` does in `app/api.py`.
+   FastAPI builds the OpenAPI schema from it; a route without one is typed as "anything" in the
+   frontend.
+2. Run `make api-types`, commit `frontend/src/api/schema.d.ts`, and fix the frontend type errors.
+3. Add a test in `tests/`.
+
+## Rules
+
+- Changes to the API are additive unless the version changes; `make api-diff BASE=origin/main`
+  fails on a breaking change.
+- Record logins, exports and role changes with `app.audit.record`. The audit table is append-only:
+  a database trigger refuses updates and deletes.
+- Rules for an AI agent in this project are in `CLAUDE.md`.

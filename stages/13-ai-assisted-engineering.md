@@ -58,7 +58,10 @@ Instructions rot like documentation, and a stale rule is worse than none because
 
 - `make check-agent` fails when `CLAUDE.md` or `.claude/` names a `make` target or a file that does
   not exist, or loses a required section. It runs in CI on every pull request. It does not judge
-  whether a rule is *good*; reading it in review does that.
+  whether a rule is *good*; reading it in review does that. It reads the short `frontend/README.md`
+  and `backend/README.md` the same way: they say what is specific to the template (generated API
+  types, how to add an endpoint so the frontend gets its type) and are kept to the commands and
+  files that exist.
 - Change the rule in the same commit as the thing it describes. The propagation map has a row for
   that: a change to `compose.yml` also updates the runbook, and a change to the instructions is
   caught by the check.
