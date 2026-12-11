@@ -23,6 +23,15 @@ commit.
 8. [08 Variations](08-variations.md): host Nginx, a company certificate, no registry, a plain-HTTP window.
 9. [09 Bring an existing server to this layout](09-existing-server.md): when it was deployed some other way.
 
+## Scripts in this folder
+
+| Script | What it does |
+|---|---|
+| `host-setup.sh` | Brings a fresh Ubuntu server to the baseline in 01, step by step. `--check` reports differences and changes nothing. Idempotent. |
+| `firewall.sh` | The firewall rules from 01 section 4. `--dry-run` prints them, `--check` compares them with the server. Refuses a range that would cut off your own session. |
+
+Scripts that run on a live deployment (`make verify`, `make diagnose`, `make deploy`) are in `scripts/`.
+
 ## Conventions used in every file
 
 - `{{ project_slug }}` is the project's short name. It is the name of the install folder, the log
