@@ -10,6 +10,9 @@ git fetch --tags && git checkout vX.Y.Z
 make deploy TAG=vX.Y.Z
 ```
 
+If the server cannot reach the registry, the release comes from a file instead:
+`IMAGES_FILE=/tmp/release.tar.gz make deploy TAG=vX.Y.Z` ([08 Variations](08-variations.md)).
+
 What `scripts/deploy.sh` does, in order: backs up the database, pulls the images for the tag, runs
 the migrations, starts the release, waits up to `HEALTH_TIMEOUT` seconds (120 by default) for
 `/health/ready`, runs `scripts/verify.sh`, and records the result in `.deploy/history.log`. If the

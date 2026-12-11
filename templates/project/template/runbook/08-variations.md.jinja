@@ -1,9 +1,16 @@
 # 08 Variations
 
 Real servers differ from the template's default. These are the differences that came up in
-practice, each with what it costs you. **All of them are guidance**: the template's tests cover
-the default (Nginx in a container, pull-based deploy). When you use one, write it down in
-`docs/RUNBOOK.md` under "Facts", and add the file or step that differs to this page.
+practice, each with what it costs you. When you use one, write it down in `docs/RUNBOOK.md` under
+"Facts", and add the file or step that differs to this page.
+
+| Variation | Status | Why |
+|---|---|---|
+| Deploy without registry access | **Tested option** | `IMAGES_FILE` and `NO_PULL` in `scripts/deploy.sh`, `scripts/export-images.sh`; the template's test deploys from a file with the registry stopped |
+| Nginx on the host | Guidance | Needs a real server's Nginx and systemd; a container cannot prove the site file, the reload or the loopback binding |
+| A certificate from someone else | Guidance | The certificate arrives from a person; the Nginx change depends on the client's chain and renewal process |
+| A plain-HTTP window | Guidance | A temporary exception to the template's rules; it should not become a tested mode |
+| Backups copied to your machine, a smaller server, starting at boot | Guidance | Depend on your machine and host |
 
 ## Nginx on the host instead of in a container
 
@@ -42,14 +49,36 @@ not a mode:
 
 ## The server cannot reach the registry (or you are not allowed to pull)
 
-`scripts/deploy.sh` pulls images, so it needs the registry. Some clients forbid a production server
-from reaching the internet. Options, from least to most work:
+`scripts/deploy.sh` pulls images by default, so it needs the registry. Some clients forbid a
+production server from reaching the internet. Options, from least to most work:
 
 1. Allow outbound access to the registry's address only, and say so in the client's firewall request.
 2. Run a registry on a machine the server can reach (a mirror inside the client's network).
-3. Build on your own machine and copy the images (`docker save` and `docker load` over SSH), and
-   change `scripts/deploy.sh` to skip the pull. The template does not support this today; the playbook lists
-   it among its open items.
+3. **Carry the release as a file (tested).** On a machine that built the release:
+
+   ```bash
+   APP_TAG=v1.4.0 docker compose build backend nginx      # if it is not built there yet
+   scripts/export-images.sh v1.4.0 /tmp/release.tar.gz    # also writes /tmp/release.tar.gz.sha256
+   scp /tmp/release.tar.gz /tmp/release.tar.gz.sha256 deploy@<server>:/tmp/
+   ```
+
+   On the server:
+
+   ```bash
+   IMAGES_FILE=/tmp/release.tar.gz make deploy TAG=v1.4.0
+   ```
+
+   The deploy checks the checksum, loads the images, refuses to go on if the tag is not in the file,
+   and then does everything else as usual (backup, migrations, health check, `make verify`,
+   rollback). The previous release's images stay on the host, so `NO_PULL=1 make rollback` works
+   without any registry. Without `IMAGES_FILE` or `NO_PULL`, nothing changes: it pulls.
+
+   The file holds only the application's own images. The database, Keycloak and monitoring images
+   are public and pinned in `compose.yml`; on a server that cannot pull them either, load them once
+   the same way (guidance: `docker save $(docker compose config --images | grep -v ':v1.4.0$')`
+   on a machine that has pulled them, then `docker load` on the server). The sha256 file protects
+   against a damaged copy, not against someone who can replace both files: carry them over a channel
+   you trust.
 
 The pattern some deployments use instead, copying the source with `rsync` and building on the
 server, is deliberately **not** the default: the server needs a compiler toolchain, what runs is not

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Pull-based deploy with automatic rollback (stage 06).
 # Usage: scripts/deploy.sh v1.4.0     |   scripts/deploy.sh --rollback
+# No registry on this server? IMAGES_FILE=/path/images.tar.gz scripts/deploy.sh v1.4.0 loads the
+# release from a file made by scripts/export-images.sh; NO_PULL=1 uses images already on the host
+# (for a rollback). See runbook/08-variations.md.
 source "$(dirname "$0")/lib.sh"
 
 HEALTH_URL="http://127.0.0.1:${HTTP_PORT:-8080}/health/ready"
@@ -26,16 +29,41 @@ wait_healthy() {
   return 1
 }
 
+# Where release images come from: the registry (default), or this host (IMAGES_FILE, NO_PULL).
+fetch_images() {
+  if [[ -z "${IMAGES_FILE:-}" && -z "${NO_PULL:-}" ]]; then dc pull backend nginx; fi
+}
+
+# Load a release from a file, and stop before anything changes if it is not all there.
+load_images() {
+  local img
+  if [[ -n "${IMAGES_FILE:-}" ]]; then
+    [[ -f "$IMAGES_FILE" ]] || { log "IMAGES_FILE $IMAGES_FILE does not exist"; exit 1; }
+    if [[ -f "$IMAGES_FILE.sha256" ]]; then
+      (cd "$(dirname "$IMAGES_FILE")" && sha256sum -c --status "$(basename "$IMAGES_FILE").sha256") \
+        || { log "checksum of $IMAGES_FILE does not match; not loading it"; exit 1; }
+    else
+      log "warning: no $IMAGES_FILE.sha256 to check the file against"
+    fi
+    log "loading images from $IMAGES_FILE"
+    docker load -i "$IMAGES_FILE" >/dev/null
+  fi
+  while read -r img; do
+    docker image inspect "$img" >/dev/null 2>&1 || { log "image $img is not on this host"; exit 1; }
+  done < <(APP_TAG="$TARGET" dc config --images | grep -E ":${TARGET}$")
+}
+
 start_tag() {
   export APP_TAG="$1"
   # Chained with &&: callers test the result, and `set -e` is off inside an `if`.
   # Compose does not wait for the backend to be healthy (nginx only needs it started), so
   # wait_healthy decides, on a deadline we control: a bad release is rolled back after about
   # HEALTH_TIMEOUT seconds, not after the container healthcheck's startup grace.
-  dc pull backend nginx && dc up -d --remove-orphans
+  fetch_images && dc up -d --remove-orphans
 }
 
 log "deploying $TARGET (current: $CURRENT)"
+if [[ -n "${IMAGES_FILE:-}" || -n "${NO_PULL:-}" ]]; then load_images; fi
 
 if [[ -z "${ROLLBACK:-}" ]]; then
   # On a new server nothing is running yet, and the backup needs the database.
@@ -48,7 +76,7 @@ if [[ -z "${ROLLBACK:-}" ]]; then
 fi
 
 export APP_TAG="$TARGET"
-dc pull backend nginx
+fetch_images
 # A rollback never migrates: the older code does not know the newer revisions.
 if [[ -z "${ROLLBACK:-}" ]]; then
   log "running migrations"
