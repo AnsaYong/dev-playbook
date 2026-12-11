@@ -119,6 +119,7 @@ On the **server**, bring the VM up to the host baseline in [`stages/07-deploymen
 
 - Clone the project repo to `/opt/<project-slug>`.
 - Create `.env` there with real production secrets, `chmod 600`. Never commit it.
+- The project's `runbook/` folder has the details: `runbook/host-setup.sh --check` and `runbook/firewall.sh` bring a fresh server to the baseline, and the standard folders are in `runbook/02-filesystem-layout.md`.
 - Add the two cron entries for backups and restore tests from the project's `docs/RUNBOOK.md`.
 - Fill in the Facts table in `docs/RUNBOOK.md`: host, contacts, vault name.
 
@@ -140,7 +141,7 @@ Deploys are pull-based and identical every time.
    make deploy TAG=v1.0.0
    ```
 
-   This backs up, pulls the images, runs migrations, starts the new version and checks health. If the health check fails it rolls back by itself. `make rollback` returns to the previous version by hand.
+   This backs up, pulls the images, runs migrations, starts the new version, checks health and runs `make verify`. If a check fails it rolls back by itself. `make rollback` returns to the previous version by hand. A server that cannot reach the registry deploys from a file instead (`runbook/08-variations.md`).
 
 ### 9. Monitoring, security and backups (stages 08, 09, 10)
 
@@ -182,6 +183,8 @@ Follow [`stages/12-maintenance-handover.md`](stages/12-maintenance-handover.md):
 | Release | `git tag vX.Y.Z && git push origin vX.Y.Z` | project repo |
 | Deploy / roll back | `make deploy TAG=vX.Y.Z` / `make rollback` | server |
 | Take a backup / test a restore | `make backup` / `make restore-test` | server |
+| Is the deployment working? Collect evidence when it is not | `make verify` / `make diagnose` | server |
+| Check or set up a server's baseline and firewall | `sudo runbook/host-setup.sh --check`, `ADMIN_RANGE=… sudo -E runbook/firewall.sh --dry-run` | server |
 | Pull in newer playbook defaults | `copier update` | project repo (clean Git state) |
 | Build the Word/PDF edition | `scripts/build-docs.sh` (needs `pandoc`) | playbook repo |
 

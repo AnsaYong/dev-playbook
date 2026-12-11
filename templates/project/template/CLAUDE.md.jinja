@@ -12,6 +12,7 @@ terms the agent must not confuse. Then the findings that every output must keep 
 "a sample belongs to exactly one project", "totals are always computed, never typed in".
 
 Stack: {% if use_fastapi %}FastAPI, SQLAlchemy, Alembic{% else %}Django, Django REST framework{% endif %}, React with TypeScript, PostgreSQL 16, Docker Compose on one VM{% if multi_tenant %}, tenant isolation by row-level security{% endif %}{% if use_keycloak %}, Keycloak for login{% endif %}. Brief: `docs/BRIEF.md`. Design: `docs/ARCHITECTURE.md`. Why each default: `docs/adr/`.
+"Playbook stage 04" and similar mean a file in the dev-playbook repo this project was generated from (`_src_path` in `.copier-answers.yml`); it is not in this project.
 
 ## Authority
 

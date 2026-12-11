@@ -77,14 +77,16 @@ Each item implements a stage, so changing a stage default usually means changing
 | Security | Security settings, tenancy isolation, optional Keycloak, secret scanning | 08 |
 | Monitoring | Prometheus, Alertmanager, Grafana, alert rules (opt-in `monitoring` profile) | 09 |
 | Backups | Backup, restore and automated restore-test scripts, optional restic off-site copy | 10 |
+| Server | `runbook/`: host baseline, folder and log layout, certificates, deploy, troubleshooting; `host-setup.sh` and `firewall.sh`; `make verify` and `make diagnose`; deploy from an image file when there is no registry | 06, 07, 09 |
+| Agent | `CLAUDE.md` and `.claude/` (settings, context, commands, and empty `skills/` and `agents/` for later) | 13 |
 | Docs | Architecture, runbook, readiness checklist, ADR folder, changelog | 01, 11, 12 |
 
 ## Changing the template
 
 1. Edit the file under `template/` (or `copier.yml`).
 2. Run `scripts/test-template.sh <django|fastapi> <multi_tenant> <use_keycloak>` for the variants
-   you touched (needs Docker). CI runs all eight on every pull request.
-3. Update the matching stage file, ADR or register in the same commit.
+   you touched (needs Docker). CI runs all nine (the eight combinations, plus one with TLS) on every pull request.
+3. Update the matching stage file, ADR or register in the same commit, and the README of the folder you touched: the test fails if a file in `scripts/`, `monitoring/`, `nginx/`, `.github/`, `.claude/` or `runbook/` is not named in one.
 4. Commit. Existing projects pick it up with `copier update`.
 
 `docs/READINESS.md` in the template must stay identical to

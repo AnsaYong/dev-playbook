@@ -55,9 +55,10 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/verify.sh scripts/diagnose.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh; do
+  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh .claude/README.md scripts/README.md monitoring/README.md nginx/README.md .github/README.md; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
+[[ -e .claude/skills/.gitkeep && -e .claude/agents/.gitkeep ]] || { echo "missing: .claude/skills or .claude/agents" >&2; exit 1; }   # empty on purpose, so -e not -s
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
 sed -e 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' \
     -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" -e "s/^HTTPS_PORT=.*/HTTPS_PORT=$HTTPS_PORT/" \
@@ -92,6 +93,33 @@ printf '\nRun `make no-such-target`.\n' >> backend/README.md
 must_fail scripts/check-claude-md.sh
 cp "$WORK/backend-README.md.orig" backend/README.md
 scripts/check-claude-md.sh
+
+step "documentation: every file in the operational folders is named in the README that covers it"
+python3 -I - <<'PY'
+import os, sys
+scope = {"": ["README.md"], "scripts": ["scripts/README.md", "README.md"], "monitoring": ["monitoring/README.md", "README.md"],
+         "nginx": ["nginx/README.md", "README.md"], ".github": [".github/README.md", "README.md"],
+         ".claude": [".claude/README.md", "README.md"], "runbook": ["runbook/README.md", "README.md"],
+         "db": ["README.md"], "loadtest": ["README.md"], "keycloak": ["README.md"]}
+text = {k: "\n".join(open(f).read() for f in v if os.path.exists(f)) for k, v in scope.items()}
+missing = []
+for top, readmes in scope.items():
+    root = top or "."
+    for dirpath, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in ("node_modules", ".git", "reports")] if top else []
+        for name in files:
+            if name == ".gitkeep":
+                continue
+            rel = os.path.join(dirpath, name)[2:] if dirpath.startswith("./") else os.path.join(dirpath, name)
+            stem = name.rsplit(".", 1)[0]
+            parent = os.path.basename(dirpath) + "/"
+            if name in text[top] or stem in text[top] or (top and parent in text[top] and dirpath != root):
+                continue
+            missing.append(rel)
+if missing:
+    print("files not named in any README:\n  " + "\n  ".join(missing), file=sys.stderr)
+    sys.exit(1)
+PY
 
 step "server runbook: documented paths agree with the scripts, the logrotate rule is valid, and a stale reference is caught"
 # Cron output goes to a folder the deploy user owns, never straight into /var/log (a job running as

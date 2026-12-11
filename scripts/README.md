@@ -26,7 +26,7 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 | Only Markdown | `python3 scripts/check-links.py` |
 | `registers/project-readiness.md` | Also `diff registers/project-readiness.md templates/project/template/docs/READINESS.md` (must be identical) |
 | Something under `templates/project/` used by one variant only (for example the Django backend) | `test-template.sh` for the variants it affects |
-| A shared template file (Compose, Makefile, `db/`, `scripts/`, Nginx) or `copier.yml` | All eight variants, or open a pull request and let CI do it |
+| A shared template file (Compose, Makefile, `db/`, `scripts/`, Nginx) or `copier.yml` | All variants, or open a pull request and let CI do it |
 
 CI runs on every pull request, on every push to `main`, and every Monday to catch upstream
 releases that break the template.
@@ -53,9 +53,9 @@ scripts/test-template.sh django true false
 
 It tests the files as they are on disk, so you do not need to commit first.
 
-### All eight variants
+### All eight variants (and TLS)
 
-Run them one after another. This takes a while, mostly building images the first time.
+Run them one after another. This takes a while, mostly building images the first time. CI adds a ninth run with TLS: `scripts/test-template.sh django true false true`.
 
 ```bash
 for fw in django fastapi; do
@@ -69,28 +69,43 @@ done
 
 ### What one run does
 
-1. Fails if Git ignores a template file, then generates the project into a temporary folder and creates a throwaway `.env`.
-2. Runs `make lint` (lint and format check) and `make test` against PostgreSQL 16.
-3. Boots the production-like stack, migrates and checks `/health/ready` through Nginx.
-   With Keycloak, it also checks that Keycloak answers through Nginx.
-4. Checks that the app's database role is not a superuser and cannot create tables.
-5. Creates a tenant-scoped table and checks that tenants cannot see each other's rows.
-6. Takes a backup, runs the restore test, restores into the live database and re-checks isolation.
-7. Checks that `make db-roles` logic hands stray tables to the `migrator` role.
-8. Checks that the metrics exporter connects with a statistics-only role.
-9. Deploys with `deploy.sh` to an empty stack through a local registry, releases a migration,
-   rolls back, then releases a crashing build and checks it is rolled back automatically.
-10. Removes the containers, volumes and temporary folder.
+Each step prints a `===` line with its name. In order:
+
+1. **Render:** fails if Git ignores a template file, then generates the project into a temporary
+   folder and creates a throwaway `.env`.
+2. **Documents and agent files:** `make check-agent` passes, and a stale reference is caught; every
+   file in the operational folders (`scripts/`, `monitoring/`, `nginx/`, `.github/`, `.claude/`,
+   `runbook/`) is named in the README that covers it.
+3. **Server runbook and host scripts:** the paths the runbook documents agree with the scripts; the
+   log rotation rule is read by the real `logrotate`; `shellcheck` is clean on the host scripts;
+   `host-setup.sh` is idempotent and refuses to lock you out, and `firewall.sh` validates and checks
+   (in an Ubuntu container, with `ufw` replaced by a recorder).
+4. **Lint, tests, frontend:** `make lint` and `make test` against PostgreSQL 16; the frontend installs
+   from its lockfile; the API compatibility check and the generated TypeScript types behave.
+5. **Boot the production-like stack:** migrate, check `/health/ready` through Nginx (and Keycloak
+   when enabled); the app's database role is not a superuser and cannot bypass row-level security.
+6. **Load, supply chain, privacy:** the k6 budget, SBOMs and the licence check, and the audit-row
+   export, erase and purge.
+7. **Monitoring:** exporters connect, targets are scraped, rules evaluate, the dashboard's queries run.
+8. **Tenants, backups, roles:** tenants cannot see each other's rows; backup, restore test and a live
+   restore; a dump that fails for a moment is retried; stray tables go to the `migrator` role.
+9. **Deploy:** `deploy.sh` to an empty stack through a local registry, a release with a migration,
+   a rollback, and a crashing release that is rolled back automatically.
+10. **Operate:** `make verify` passes on a healthy stack and fails on a broken one; the diagnose
+    report hides secrets; a release is deployed from an image file with the registry stopped,
+    a bad checksum is refused, and rollback works offline.
+11. Removes the containers, volumes and temporary folder.
 
 A run succeeded if it ends with `PASSED`. On failure, the last `===` line names the step.
 
-Checks 4, 5 and 7 run for every variant, including single-tenant ones, because the roles and
-the database behaviour are the same.
+Steps in item 5 run for every variant, including single-tenant ones, because the roles and the
+database behaviour are the same.
 
 ### Options
 
 | Variable | Effect |
 |---|---|
+| `P95_MS=2000` | Latency budget of the load test in milliseconds (default `500`, which CI uses). Raise it only on a busy laptop |
 | `KEEP=1` | Keep the stack and the generated project for debugging; the path is printed at the end |
 | `HTTP_PORT=18081` | Use another port (default `18080`) |
 | `REGISTRY_PORT=15056` | Port of the throwaway image registry (default `15055`) |
@@ -106,7 +121,9 @@ After a `KEEP=1` run, remove the stack from the printed folder with
 - Alerts actually firing and reaching you, and real certificate issuance and renewal (they need
   a public domain).
 - node-exporter on macOS: Docker Desktop cannot mount the host root. Linux and CI run it.
-- TLS.
+- TLS (unless the fourth argument is `true`).
+- The host scripts' real effect: `ufw` and `systemd` do not run in a container, so `runbook/host-setup.sh`
+  and `runbook/firewall.sh` are proved only by a disaster-recovery drill on a real server.
 
 ## Testing inside a generated project
 
