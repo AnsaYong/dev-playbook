@@ -18,6 +18,12 @@ ls /etc/nginx/sites-enabled/ 2>/dev/null
 
 Write the answers in a table: what it is, where it is now, where it should be.
 
+To see how far the host is from the baseline in one go, copy `runbook/host-setup.sh` and
+`runbook/firewall.sh` to it and run `sudo ./host-setup.sh --check` and
+`ADMIN_RANGE=<admin-range> sudo -E ./firewall.sh --check`. Both only report; each line says `ok`,
+`MISSING` or `TODO`. Do not run them without `--check` on a server that is in use until you have read
+what they would change.
+
 ## 2. Make the safety net first
 
 - Take a backup, copy it off the server, and prove it restores (`make restore-test`).

@@ -55,7 +55,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/verify.sh scripts/diagnose.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
+  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
@@ -112,6 +112,89 @@ printf '\nRun `make no-such-target`.\n' >> runbook/README.md
 must_fail scripts/check-claude-md.sh
 cp "$WORK/runbook-README.md.orig" runbook/README.md
 scripts/check-claude-md.sh
+
+step "host scripts: shellcheck is clean; host-setup is idempotent and refuses to lock you out; firewall validates and checks"
+# ufw and systemd do not run in a container, so this proves the logic, not the firewall itself.
+if command -v shellcheck >/dev/null; then shellcheck -x runbook/*.sh
+else docker run --rm -v "$PWD/runbook:/mnt:ro" -w /mnt koalaman/shellcheck:stable -x host-setup.sh firewall.sh; fi
+cat > "$WORK/host-test.sh" <<'INNER'
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq </dev/null >/dev/null
+apt-get install -y -qq python3 </dev/null >/dev/null      # a real server has it; the bare image does not
+fail() { echo "HOST TEST FAILED: $*" >&2; exit 1; }
+expect_fail() { if "$@" >/dev/null 2>&1; then fail "should have failed: $*"; fi; }
+export PROJECT_DIR=/opt/$SLUG
+mkdir -p /etc/docker && echo '{"bip": "10.200.0.1/16"}' > /etc/docker/daemon.json   # an existing setting to keep
+
+out="$(/rb/host-setup.sh --check || true)"; grep -q '^MISSING  packages' <<<"$out" || fail "check missed packages"
+expect_fail /rb/host-setup.sh --check
+[[ ! -e /home/deploy ]] || fail "--check changed the host"
+
+# No SSH key yet: everything else is done, but passwords are NOT turned off.
+out="$(/rb/host-setup.sh || true)"
+grep -q '^FAILED   SSH' <<<"$out" || fail "ssh hardening applied without a key: $out"
+[[ ! -e /etc/ssh/sshd_config.d/10-hardening.conf ]] || fail "ssh drop-in written without a key"
+grep -q '^TODO     user deploy has an authorized SSH key' <<<"$out" || fail "no key reminder"
+
+grep -q '^later    log rotation' <<<"$out" || fail "should wait for the first deploy: $out"
+mkdir -p "$PROJECT_DIR/runbook/logrotate"; cp "/proj/runbook/logrotate/$SLUG" "$PROJECT_DIR/runbook/logrotate/"   # the first deploy
+echo "ssh-ed25519 AAAATEST test" > /home/deploy/.ssh/authorized_keys
+/rb/host-setup.sh >/dev/null || fail "second run failed"
+grep -q 'PasswordAuthentication no' /etc/ssh/sshd_config.d/10-hardening.conf || fail "ssh drop-in missing"
+python3 -c 'import json;d=json.load(open("/etc/docker/daemon.json"));assert d["bip"]=="10.200.0.1/16" and d["log-opts"]["max-size"]=="10m" and d["live-restore"] is True' || fail "daemon.json not merged"
+[[ "$(stat -c '%a %U' /var/backups/$SLUG)" == "700 deploy" ]] || fail "backup folder wrong"
+[[ "$(stat -c '%a %U' /var/log/$SLUG)" == "750 deploy" ]] || fail "log folder wrong"
+cmp "/proj/runbook/logrotate/$SLUG" "/etc/logrotate.d/$SLUG" || fail "logrotate file not installed"
+
+# Third run changes nothing; --check passes everything except Docker itself, which is manual.
+out="$(/rb/host-setup.sh)"; ! grep -qE '^(fixed|FAILED)' <<<"$out" || fail "not idempotent: $out"
+out="$(/rb/host-setup.sh --check || true)"
+! grep -q '^MISSING' <<<"$out" || fail "check reports missing after apply: $out"
+grep -q '^TODO     Docker Engine' <<<"$out" || fail "docker reminder missing"
+echo "tamper" >> /etc/logrotate.d/$SLUG
+grep -q '^MISSING  log rotation' <<<"$(/rb/host-setup.sh --check || true)" || fail "drift not detected"
+
+# firewall.sh, with ufw replaced by a recorder
+mkdir -p /shim; export UFW_STATUS=/tmp/ufw.status
+printf '#!/bin/sh\necho "ufw $*" >> /tmp/ufw.log\n[ "$1" = status ] && cat "$UFW_STATUS"\nexit 0\n' > /shim/ufw; chmod +x /shim/ufw
+export PATH="/shim:$PATH" ADMIN_RANGE=203.0.113.0/24
+expect_fail env -u ADMIN_RANGE /rb/firewall.sh --dry-run
+for bad in 300.1.1.0/24 203.0.113.0/33 not-a-range 203.0.113.0; do expect_fail env ADMIN_RANGE=$bad /rb/firewall.sh --dry-run; done
+out="$(/rb/firewall.sh --dry-run)"
+grep -q '^ufw allow from 203.0.113.0/24 to any port 22 proto tcp$' <<<"$out" || fail "ssh rule missing"
+grep -q '^ufw allow 443/tcp$' <<<"$out" && grep -q '^ufw allow 80/tcp$' <<<"$out" || fail "web rules missing"
+[[ "$(tail -1 <<<"$out")" == "ufw --force enable" ]] || fail "enable must come last"
+! grep -q 'port 80\|allow 80/tcp' <<<"$(ALLOW_HTTP=0 /rb/firewall.sh --dry-run)" || fail "ALLOW_HTTP=0 kept port 80"
+[[ ! -e /tmp/ufw.log ]] || fail "dry run called ufw"
+
+# The lock-out guard: connected from outside the range -> refused, ufw never called.
+expect_fail env SSH_CONNECTION="198.51.100.7 5555 10.0.0.1 22" /rb/firewall.sh
+[[ ! -e /tmp/ufw.log ]] || fail "guard let ufw run"
+: > "$UFW_STATUS"
+SSH_CONNECTION="203.0.113.9 5555 10.0.0.1 22" /rb/firewall.sh >/dev/null || fail "in-range apply failed"
+grep -q '^ufw allow from 203.0.113.0/24 to any port 22 proto tcp$' /tmp/ufw.log || fail "apply did not add the ssh rule"
+FORCE=1 SSH_CONNECTION="198.51.100.7 5555 10.0.0.1 22" /rb/firewall.sh >/dev/null || fail "FORCE did not override"
+
+good='Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    203.0.113.0/24
+443/tcp                    ALLOW IN    Anywhere
+80/tcp                     ALLOW IN    Anywhere'
+echo "$good" > "$UFW_STATUS"; /rb/firewall.sh --check >/dev/null || fail "good rules rejected"
+echo "$good" | sed 's#22/tcp .*#22/tcp                     ALLOW IN    Anywhere#' > "$UFW_STATUS"
+expect_fail /rb/firewall.sh --check
+echo "$good" | sed 's/^Status: active/Status: inactive/' > "$UFW_STATUS"; expect_fail /rb/firewall.sh --check
+echo "$good" | sed 's/deny (incoming)/allow (incoming)/' > "$UFW_STATUS"; expect_fail /rb/firewall.sh --check
+echo HOST TESTS OK
+INNER
+docker run --rm -e SLUG="$SLUG" -v "$PWD:/proj:ro" -v "$PWD/runbook:/rb:ro" -v "$WORK/host-test.sh:/host-test.sh:ro" ubuntu:24.04 bash /host-test.sh \
+  | tail -n 3 | tee "$WORK/host-test.out"
+grep -q "HOST TESTS OK" "$WORK/host-test.out"
 
 step "lint and tests (dev image, PostgreSQL 16)"
 dcdev build --quiet test

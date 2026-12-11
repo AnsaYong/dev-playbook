@@ -3,6 +3,28 @@
 The server before the application goes on it. Ubuntu 24.04 LTS, server edition. Do the steps in
 order; the last section is a checklist to prove each one. Playbook stage 07 gives the reasons.
 
+## Or run the scripts
+
+Sections 1, 2, 3, 5 (the log limits) and 6 below are done by `runbook/host-setup.sh`, and section 4
+by `runbook/firewall.sh`. Copy them to the server (the code is not there yet), then:
+
+```bash
+sudo ./host-setup.sh --check     # what differs from this page; changes nothing
+sudo ./host-setup.sh             # fix it; safe to run again
+ADMIN_RANGE=<admin-range> sudo -E ./firewall.sh --dry-run    # read the rules first
+ADMIN_RANGE=<admin-range> sudo -E ./firewall.sh
+```
+
+What the scripts will not do for you: install Docker (section 5), and put your SSH key in place
+(section 2). `host-setup.sh` refuses to turn passwords off until the deploy user has a key, and
+`firewall.sh` refuses a range that does not contain the address you are connected from. Both show
+`TODO` or an error rather than guessing. Run `host-setup.sh` a second time after the first deploy
+so the log rotation is installed. Both scripts are checked in CI for their logic (in a container, with
+`ufw` replaced by a recorder); they have not been proved on a real server until a disaster-recovery
+drill uses them.
+
+The sections below stay as the explanation, and as the manual way.
+
 Do not change the SSH or firewall rules on a remote server until you have a second way in (a
 hypervisor console, or a second open SSH session). A wrong rule locks you out.
 

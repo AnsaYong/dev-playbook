@@ -18,7 +18,7 @@ that automate it are built in order, each with its own tests:
 
 | Item | What to do | Done when |
 |---|---|---|
-| Phase 3: host scripts | `runbook/host-setup.sh` (idempotent, with `--check`), `runbook/firewall.sh`, checked with `shellcheck` and dry runs. They cannot be fully proved in CI: `ufw` and `systemd` do not run in a container | They exist and a disaster-recovery drill on a real server has used them |
+| Phase 3: host scripts, drill | `runbook/host-setup.sh` and `runbook/firewall.sh` are built and their logic is tested in CI (shellcheck; a container run; `ufw` replaced by a recorder). `ufw` and `systemd` do not run in a container, so the real effect is unproved | A disaster-recovery drill on a real server has used them, and the date is in `docs/RUNBOOK.md` |
 | Phase 4: variations as options | The documented variations that are worth testing (a certificate from someone else, Nginx on the host, deploy without a registry) | Each is a tested option or is marked guidance with the reason |
 | Deploy without registry access | `scripts/deploy.sh` always pulls; a server that may not reach the registry needs a path that loads images from a file | `deploy.sh` has a tested way to skip the pull |
 

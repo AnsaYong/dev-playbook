@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Prepare a fresh Ubuntu 24.04 server for {{ project_name }}: packages, deploy user, SSH
+# hardening, Docker log limits, folders, log rotation. Safe to run again: a step that is already
+# right is left alone.
+#
+#   sudo ./host-setup.sh --check    report what differs; change nothing; exit 1 if anything does
+#   sudo ./host-setup.sh            fix what differs
+#
+# Not done here, on purpose: installing Docker (follow Docker's own instructions, see
+# 01-host-baseline.md), adding an SSH key, and the firewall (firewall.sh, because a wrong rule
+# locks you out). Those show as TODO until you do them.
+# Environment: DEPLOY_USER (default deploy), PROJECT_DIR (default /opt/{{ project_slug }}).
+set -euo pipefail
+
+SLUG="{{ project_slug }}"
+DEPLOY_USER="${DEPLOY_USER:-deploy}"
+PROJECT_DIR="${PROJECT_DIR:-/opt/$SLUG}"
+PACKAGES=(curl git ufw fail2ban unattended-upgrades chrony logrotate python3)
+SSH_DROPIN=/etc/ssh/sshd_config.d/10-hardening.conf
+DAEMON_JSON=/etc/docker/daemon.json
+LOGROTATE_DST="/etc/logrotate.d/$SLUG"
+
+CHECK=0
+case "${1:-}" in
+  --check) CHECK=1 ;;
+  "") ;;
+  *) echo "usage: sudo $0 [--check]" >&2; exit 2 ;;
+esac
+((EUID == 0)) || { echo "host-setup: run as root (sudo $0 ${1:-})" >&2; exit 2; }
+
+HAVE_SYSTEMD=0; [[ -d /run/systemd/system ]] && HAVE_SYSTEMD=1
+pending=0; failed=0; todo=0
+
+# step <name> <check-fn> <apply-fn>: check-fn succeeds when the step is already right.
+step() {
+  local name="$1" check="$2" apply="$3"
+  if "$check"; then printf 'ok       %s\n' "$name"; return; fi
+  if ((CHECK)); then printf 'MISSING  %s\n' "$name"; pending=$((pending + 1)); return; fi
+  if "$apply" && "$check"; then printf 'fixed    %s\n' "$name"; else printf 'FAILED   %s\n' "$name"; failed=$((failed + 1)); fi
+}
+# manual <name> <check-fn> <what to do>: a step this script will not do for you.
+manual() {
+  if "$2"; then printf 'ok       %s\n' "$1"; else printf 'TODO     %s: %s\n' "$1" "$3"; todo=$((todo + 1)); fi
+}
+
+# --- packages
+packages_ok() { local p; for p in "${PACKAGES[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || return 1; done; }
+packages_apply() {
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq </dev/null && apt-get install -y -qq "${PACKAGES[@]}" </dev/null >/dev/null
+}
+
+# --- deploy user
+user_ok() { id "$DEPLOY_USER" >/dev/null 2>&1 && [[ "$(stat -c '%a %U' "/home/$DEPLOY_USER/.ssh" 2>/dev/null)" == "700 $DEPLOY_USER" ]]; }
+user_apply() {
+  id "$DEPLOY_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$DEPLOY_USER"   # no password: key login only
+  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
+}
+key_ok() { [[ -s "/home/$DEPLOY_USER/.ssh/authorized_keys" ]]; }
+
+# --- SSH: keys only. Refused while the deploy user has no key, so it cannot lock everyone out.
+ssh_expected() { printf 'PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n'; }
+ssh_ok() { [[ -f "$SSH_DROPIN" ]] && [[ "$(cat "$SSH_DROPIN")" == "$(ssh_expected)" ]]; }
+ssh_apply() {
+  if ! key_ok; then echo "         refusing to turn off passwords: $DEPLOY_USER has no authorized key yet" >&2; return 1; fi
+  install -d -m 755 "$(dirname "$SSH_DROPIN")"
+  ssh_expected > "$SSH_DROPIN.new"
+  mv "$SSH_DROPIN.new" "$SSH_DROPIN"
+  if command -v sshd >/dev/null && ! sshd -t; then rm -f "$SSH_DROPIN"; echo "         sshd rejected the file; removed it" >&2; return 1; fi
+  if ((HAVE_SYSTEMD)) && systemctl is-active --quiet ssh; then systemctl reload ssh; fi
+}
+
+# --- Docker: installed by hand; log limits written here
+docker_ok() { command -v docker >/dev/null && docker compose version >/dev/null 2>&1; }
+daemon_ok() {
+  [[ -f "$DAEMON_JSON" ]] && command -v python3 >/dev/null && python3 - "$DAEMON_JSON" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+o = d.get("log-opts", {})
+sys.exit(0 if d.get("log-driver") == "json-file" and o.get("max-size") == "10m" and o.get("max-file") == "5" and d.get("live-restore") is True else 1)
+PY
+}
+daemon_apply() {   # merge: keeps any other setting already in the file (for example bip)
+  install -d -m 755 "$(dirname "$DAEMON_JSON")"
+  python3 - "$DAEMON_JSON" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+d = json.load(open(p)) if os.path.exists(p) else {}
+d["log-driver"] = "json-file"
+d.setdefault("log-opts", {}).update({"max-size": "10m", "max-file": "5"})
+d["live-restore"] = True
+json.dump(d, open(p + ".new", "w"), indent=2)
+os.replace(p + ".new", p)
+PY
+  if ((HAVE_SYSTEMD)) && systemctl is-active --quiet docker; then systemctl restart docker; fi
+}
+group_ok() { ! getent group docker >/dev/null || [[ " $(id -nG "$DEPLOY_USER" 2>/dev/null) " == *" docker "* ]]; }
+group_apply() { usermod -aG docker "$DEPLOY_USER"; }
+
+# --- folders (see 02-filesystem-layout.md)
+dir_ok() { [[ "$(stat -c '%a %U:%G' "$1" 2>/dev/null)" == "$2 $DEPLOY_USER:$DEPLOY_USER" ]]; }
+app_ok() { dir_ok "$PROJECT_DIR" 755; };            app_apply() { install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$PROJECT_DIR"; }
+bak_ok() { dir_ok "/var/backups/$SLUG" 700; };      bak_apply() { install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/var/backups/$SLUG"; }
+log_ok() { dir_ok "/var/log/$SLUG" 750; };          log_apply() { install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/var/log/$SLUG"; }
+
+# --- log rotation (the file arrives with the code, so this waits for the first deploy)
+LR_SRC="$PROJECT_DIR/runbook/logrotate/$SLUG"
+lr_ok() { cmp -s "$LR_SRC" "$LOGROTATE_DST"; }
+lr_apply() { install -m 644 -o root -g root "$LR_SRC" "$LOGROTATE_DST" && logrotate --debug "$LOGROTATE_DST" >/dev/null 2>&1; }
+
+# --- services that must be on
+svc_ok() { local s; for s in chrony fail2ban unattended-upgrades; do systemctl is-enabled --quiet "$s" && systemctl is-active --quiet "$s" || return 1; done; }
+svc_apply() { systemctl enable --now chrony fail2ban unattended-upgrades; }
+
+step   "packages: ${PACKAGES[*]}"                       packages_ok packages_apply
+step   "user $DEPLOY_USER, ~/.ssh mode 700"             user_ok user_apply
+manual "user $DEPLOY_USER has an authorized SSH key"    key_ok "put the public key in /home/$DEPLOY_USER/.ssh/authorized_keys (mode 600), then open a second session and test it"
+step   "SSH: no root login, no passwords ($SSH_DROPIN)" ssh_ok ssh_apply
+manual "Docker Engine and the Compose plugin installed" docker_ok "install from Docker's apt repository (01-host-baseline.md, section 5)"
+step   "Docker log limits and live-restore ($DAEMON_JSON)" daemon_ok daemon_apply
+step   "$DEPLOY_USER is in the docker group"            group_ok group_apply
+step   "folder $PROJECT_DIR (755)"                      app_ok app_apply
+step   "folder /var/backups/$SLUG (700)"                bak_ok bak_apply
+step   "folder /var/log/$SLUG (750)"                    log_ok log_apply
+if [[ -f "$LR_SRC" ]]; then
+  step "log rotation ($LOGROTATE_DST)"                  lr_ok lr_apply
+else
+  printf 'later    log rotation: %s does not exist until the first deploy; run this script again then\n' "$LR_SRC"
+fi
+if ((HAVE_SYSTEMD)); then
+  step "chrony, fail2ban, unattended-upgrades enabled and running" svc_ok svc_apply
+else
+  printf 'skipped  services: this host is not running systemd\n'
+fi
+
+echo
+if ((CHECK)); then
+  echo "host-setup --check: $pending to fix, $todo for you to do"
+  ((pending == 0 && todo == 0))
+else
+  echo "host-setup: $failed failed, $todo for you to do. Next: firewall.sh, then re-run with --check"
+  ((failed == 0))
+fi
