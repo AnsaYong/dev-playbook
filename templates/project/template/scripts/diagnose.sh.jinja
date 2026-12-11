@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Collect the state of this server and deployment into one report, for you or for whoever helps you
+# (runbook/07). Read-only: it changes nothing. Run it first when something is wrong, before you
+# restart anything, so the evidence is not lost.
+#
+#   scripts/diagnose.sh
+#
+# The report goes to $DIAGNOSE_DIR (default /var/log/{{ project_slug }}/incident, or .deploy/diagnose when
+# that folder is missing or not writable), mode 600. Passwords, tokens and keys are hidden
+# (redact in scripts/lib.sh), but read the report before you send it to anyone. It never includes
+# `.env` or the output of `docker compose config`, which prints secrets in full.
+source "$(dirname "$0")/lib.sh"
+
+dir="${DIAGNOSE_DIR:-/var/log/{{ project_slug }}/incident}"
+if [[ ! -d "$dir" || ! -w "$dir" ]]; then dir="$DEPLOY_DIR/diagnose"; fi
+mkdir -p "$dir"
+report="$dir/diagnose-$(date +%Y%m%d-%H%M%S).txt"
+umask 077
+: > "$report"
+chmod 600 "$report"
+
+# section <title> <shell command>: run it, keep whatever it prints (and its failure), hide secrets.
+section() {
+  {
+    printf '\n## %s\n' "$1"
+    bash -c "$2" 2>&1 || printf '(exit status %s)\n' "$?"
+  } | redact >> "$report"
+}
+
+{
+  printf 'diagnose report for {{ project_slug }}\nwritten %s on %s\nexcludes: .env, docker compose config; passwords, tokens and keys are hidden\n' \
+    "$(date -Iseconds)" "$(hostname)"
+} >> "$report"
+
+section "host" 'uname -a; uptime; (lsb_release -ds 2>/dev/null || head -2 /etc/os-release)'
+section "cpu and memory" 'nproc; free -h 2>/dev/null || vm_stat | head -5'
+section "disk" 'df -h; echo; df -ih 2>/dev/null | head -20'
+section "time" 'date -Iseconds; timedatectl 2>/dev/null | head -8 || echo "timedatectl not available"'
+section "failed services" 'systemctl --failed --no-pager 2>/dev/null || echo "systemctl not available"'
+section "recent system errors" 'journalctl -p err --since "1 hour ago" --no-pager 2>/dev/null | tail -40 || echo "journalctl not available"'
+section "listening ports" 'ss -tlnp 2>/dev/null | head -30 || netstat -an | grep LISTEN | head -30'
+section "firewall" 'sudo -n ufw status verbose 2>/dev/null || echo "not available (needs root, or ufw is not installed)"'
+section "docker" 'docker version --format "client {% raw %}{{.Client.Version}}{% endraw %} server {% raw %}{{.Server.Version}}{% endraw %}"; docker info 2>/dev/null | grep -Ei "logging driver|storage driver|live restore|root dir"'
+section "docker disk use" 'docker system df'
+section "services" 'docker compose -f compose.yml ps -a'
+section "resource use" 'docker stats --no-stream'
+section "health" "curl -sS --max-time 10 -w '\n(http %{http_code})\n' http://127.0.0.1:\${HTTP_PORT:-8080}/health/ready"
+section "deploys" "echo current: \$(cat '$DEPLOY_DIR/current_tag' 2>/dev/null); echo previous: \$(cat '$DEPLOY_DIR/previous_tag' 2>/dev/null); tail -20 '$DEPLOY_DIR/history.log' 2>/dev/null"
+section "backups" "ls -lt '${BACKUP_DIR:-./backups}' 2>/dev/null | head -8; cat '$METRICS_DIR/backup.prom' 2>/dev/null"
+if [[ -n "${VERIFY_URL:-}" ]]; then
+  host="${VERIFY_URL#*://}"; host="${host%%/*}"
+  section "certificate served for $host" "echo | openssl s_client -connect '$host:443' -servername '$host' 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+fi
+section "verify.sh" "'$PROJECT_ROOT/scripts/verify.sh' --since 1h"
+section "container logs (last 100 lines each)" 'docker compose -f compose.yml logs --no-color --tail 100'
+
+echo "diagnose: report written to $report"

@@ -33,6 +33,8 @@ make monitoring   # + Prometheus :9090, Grafana :3000
 | `make restore-test` | restore latest dump into a throwaway container and verify |
 | `make deploy TAG=v1.2.3` | backup → pull → migrate → up → health check → auto-rollback |
 | `make rollback` | redeploy previous tag |
+| `make verify` | check the deployment works: services, readiness, disk, backup age |
+| `make diagnose` | write a report of the server's state (read-only) for troubleshooting |
 
 Create a migration after changing models (writes into `backend/`):
 

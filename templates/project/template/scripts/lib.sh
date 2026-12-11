@@ -32,3 +32,12 @@ write_metric() {
   printf '%s\n' "$@" > "$tmp"
   mv "$tmp" "$METRICS_DIR/${stem}.prom"
 }
+
+# redact: filter that hides secrets in text that is about to be kept or shared (diagnose.sh).
+# Hides the value after password/secret/token/key/authorization names and the password in
+# connection URLs. It is a safety net, not a guarantee: read a report before sending it on.
+redact() {
+  sed -E \
+    -e 's/([Pp][Aa][Ss][Ss][A-Za-z_]*|[Ss][Ee][Cc][Rr][Ee][Tt][A-Za-z_]*|[Tt][Oo][Kk][Ee][Nn][A-Za-z_]*|[A-Za-z_]*[Kk][Ee][Yy]|[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn])(["'"'"']?[=:] *["'"'"']?)[^ "'"'"',;}]+/\1\2***REDACTED***/g' \
+    -e 's#(://[^:/@ ]+:)[^@ ]+@#\1***REDACTED***@#g'
+}

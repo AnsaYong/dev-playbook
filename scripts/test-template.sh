@@ -54,7 +54,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   -d backend_framework="$FRAMEWORK" -d multi_tenant="$MT" -d use_keycloak="$KC" -d use_tls="$TLS" \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
-for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
+for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/verify.sh scripts/diagnose.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
   frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
@@ -203,7 +203,8 @@ if [[ "$TLS" == "true" ]]; then
 fi
 
 step "performance: the k6 load test meets its latency and error budget (short run)"
-dc run --rm -e VUS=5 -e DURATION=10s k6
+# CI keeps the default budget; a busy laptop can set P95_MS higher (P95_MS=1500 scripts/test-template.sh ...).
+dc run --rm -e VUS=5 -e DURATION=10s -e P95_MS="${P95_MS:-500}" k6
 
 step "supply chain: SBOMs are written and the licence check passes, and fails when told a restricted licence is not allowed"
 IMAGES="$(dc config --images | grep -E -- '-(backend|nginx):')"
@@ -440,5 +441,32 @@ echo "rolled back in $((SECONDS - started)) s"
 
 step "make targets use the deployed tag, not the one in .env"
 [[ "$(printf 'print-tag:\n\t@echo $$APP_TAG\n' | make -s -f Makefile -f - print-tag)" == "v1.0.0" ]]
+
+step "verify and diagnose: a healthy deployment passes, a broken one fails, and the report hides secrets"
+scripts/verify.sh
+make verify >/dev/null
+out="$(VERIFY_URL="http://localhost:$HTTP_PORT/" scripts/verify.sh)"
+grep -q "public: http://localhost:$HTTP_PORT/ answers" <<<"$out"
+dc stop backend >/dev/null
+must_fail env VERIFY_TIMEOUT=5 scripts/verify.sh
+out="$(VERIFY_TIMEOUT=5 scripts/verify.sh 2>&1 || true)"
+grep -q "^FAIL  services" <<<"$out"                   # the stopped service is named
+grep -q "^FAIL  ready" <<<"$out"                      # and the readiness check fails too
+dc start backend >/dev/null
+for _ in $(seq 1 30); do curl -fsS "http://localhost:$HTTP_PORT/health/ready" >/dev/null 2>&1 && break; sleep 4; done
+scripts/verify.sh
+# The report exists, is private, has the sections an operator needs, and holds none of the secrets in .env.
+report="$(DIAGNOSE_DIR="$WORK/diagnose" scripts/diagnose.sh | sed -n 's/^diagnose: report written to //p')"
+[[ -s "$report" ]]
+[[ "$(stat -c %a "$report" 2>/dev/null || stat -f %Lp "$report")" == "600" ]]
+grep -q "^## services" "$report" && grep -q "^## container logs" "$report" && grep -q "^## disk" "$report"
+for secret in "$POSTGRES_PASSWORD" "$DB_ADMIN_PASSWORD" "$DB_MIGRATOR_PASSWORD"; do
+  [[ -n "$secret" && "$secret" != CHANGE_ME ]] || continue
+  must_fail grep -qF -- "$secret" "$report"
+done
+# The filter itself: values after secret-looking names and the password in a URL are hidden.
+redacted="$(printf 'password=hunter2 {"api_key": "abc123"} postgres://app:s3cret@db/app\n' | (source scripts/lib.sh; redact))"
+must_fail grep -E "hunter2|abc123|s3cret" <<<"$redacted"
+grep -q "REDACTED" <<<"$redacted"
 
 step "PASSED"

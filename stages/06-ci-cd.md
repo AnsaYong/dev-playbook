@@ -25,7 +25,9 @@ Client/employer VMs are usually not reachable from GitHub, so the default is
 
 1. On the server: `make deploy TAG=v1.4.0` (wraps `scripts/deploy.sh`).
 2. Script: pre-deploy backup → pull images → run migrations → `up -d` → health check
-   (`HEALTH_TIMEOUT`, default 120 s) → on failure, roll back to the previous tag automatically.
+   (`HEALTH_TIMEOUT`, default 120 s) → `scripts/verify.sh` (services healthy, ready, disk, backup age)
+   → on any failure, roll back to the previous tag automatically. `make verify` runs the same
+   checks by hand; `make diagnose` writes a read-only report of the server's state.
 3. Previous tag recorded in `.deploy/previous_tag`; `make rollback` restores it. A rollback
    does not run or reverse migrations.
 
@@ -47,8 +49,8 @@ A release is a version tag that reaches production. The checklist lives in the p
    downtime): the message below, at least one working day ahead for planned downtime.
 4. **Tag and deploy:** `git tag vX.Y.Z && git push --tags`, wait for the release workflow, then
    `make deploy TAG=vX.Y.Z` on the server. Deploy takes a backup first and rolls back by itself
-   if the health check fails.
-5. **Check:** `/health/ready`, one real action in the app, the Grafana error rate for 15 minutes.
+   if the health check or `make verify` fails.
+5. **Check:** `make verify`, one real action in the app, the Grafana error rate for 15 minutes.
 6. **Close:** tell the client it is done (one line plus the notes); record the tag in the
    project's changelog. If you rolled back, that is an incident of Severity 3 at least: log it.
 
@@ -81,7 +83,7 @@ restart.
 
 - [ ] CI required to pass before merge (branch protection on `main`)
 - [ ] Images tagged with version + SHA, pushed to registry
-- [ ] Deploy script does backup → migrate → health check → auto-rollback
+- [ ] Deploy script does backup → migrate → health check → `make verify` → auto-rollback
 - [ ] Rollback tested at least once per project
 - [ ] Release checklist (`docs/RELEASING.md`) used for each production release; client told before visible changes
 - [ ] Dependabot (or Renovate) enabled for pip, npm, Docker, Actions

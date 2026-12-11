@@ -18,7 +18,6 @@ that automate it are built in order, each with its own tests:
 
 | Item | What to do | Done when |
 |---|---|---|
-| Phase 2: `verify.sh` and `diagnose.sh` | `scripts/verify.sh` runs the five post-deploy checks and `scripts/diagnose.sh` collects server state, read-only, into one report file; `deploy.sh` calls `verify.sh`. Tested against the running stack in `test-template.sh` | Both exist, are tested, and the runbook's checks and troubleshooting point to them |
 | Phase 3: host scripts | `runbook/host-setup.sh` (idempotent, with `--check`), `runbook/firewall.sh`, checked with `shellcheck` and dry runs. They cannot be fully proved in CI: `ufw` and `systemd` do not run in a container | They exist and a disaster-recovery drill on a real server has used them |
 | Phase 4: variations as options | The documented variations that are worth testing (a certificate from someone else, Nginx on the host, deploy without a registry) | Each is a tested option or is marked guidance with the reason |
 | Deploy without registry access | `scripts/deploy.sh` always pulls; a server that may not reach the registry needs a path that loads images from a file | `deploy.sh` has a tested way to skip the pull |
@@ -42,6 +41,5 @@ exercises it, and say so in the commit.
 | The dev frontend still runs as root | It uses a named volume for `node_modules` |
 | The agent files (`CLAUDE.md`, `.claude/commands`, `settings.json`) have never been used in a live session on a generated project | The playbook's CI checks that they render, parse and name only real files; whether the rules and commands work well is learned in the real-project trial |
 | `make check-agent` checks that references exist, not that a rule is right or enforced | A reviewer still reads each "Never" rule and its enforcement |
-| Keycloak variants: the pre-deploy backup could fail while Keycloak ran its first-start database migration | Seen in CI and locally (`pg_dump` deadlock, then `cache lookup failed for index`). `backup.sh` now retries a failed dump three times, and `test-template.sh` proves both the retry and that a persistent failure still fails. Delete this row once CI has passed on every Keycloak variant |
 | The committed `schema.d.ts` is generated once per framework | It matched on Django with tenancy and FastAPI with Keycloak; if another option ever changes the API, `make api-types` shows it in that variant's CI |
 | The Playwright image tag must match the `@playwright/test` version | Bumped by hand; a mismatch fails the e2e job |

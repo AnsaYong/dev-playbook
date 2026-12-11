@@ -12,8 +12,9 @@ make deploy TAG=vX.Y.Z
 
 What `scripts/deploy.sh` does, in order: backs up the database, pulls the images for the tag, runs
 the migrations, starts the release, waits up to `HEALTH_TIMEOUT` seconds (120 by default) for
-`/health/ready`, and records the result in `.deploy/history.log`. If the release is not healthy
-it starts the previous tag again and exits with an error.
+`/health/ready`, runs `scripts/verify.sh`, and records the result in `.deploy/history.log`. If the
+release is not healthy, or a `verify` check fails, it starts the previous tag again and exits with
+an error.
 
 ## Roll back
 

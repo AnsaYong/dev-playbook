@@ -140,9 +140,14 @@ Ask for the time and a screenshot of the error, and compare with the logs at tha
 ## Collect evidence before you change anything
 
 ```bash
-mkdir -p /var/log/{{ project_slug }}/incident && cd /var/log/{{ project_slug }}/incident
-docker compose -f /opt/{{ project_slug }}/compose.yml logs --no-color > "logs-$(date +%F-%H%M).txt"
+cd /opt/{{ project_slug }} && make diagnose
 ```
 
-Keep it (it may be needed for a postmortem, or for a breach notice: stage 11). Then write the
-timeline as you go: what you saw, what you tried, what changed, with times.
+It is read-only. It writes one report (host, disk, memory, time, failed services, ports, firewall,
+Docker, every service's state, health, deploys, backups, `verify` output, and the last 100 log
+lines of each service) to `/var/log/{{ project_slug }}/incident/`, mode 600. Passwords, tokens and
+keys are hidden, and `.env` is never included; still read it before you send it to anyone. Keep
+it: it may be needed for a postmortem, or for a breach notice (stage 11). Then write the timeline
+as you go: what you saw, what you tried, what changed, with times.
+
+`make verify` answers a narrower question, *is it working?*, and says which check fails.
