@@ -562,8 +562,9 @@ APP_TAG=v1.1.0 dc config --images | grep -E ":v1\.1\.0$" | xargs docker rmi -f >
 # A file that lacks the tag, and a file that was changed, are refused before anything is touched.
 must_fail env IMAGES_FILE="$WORK/img/rel.tar.gz" scripts/deploy.sh v9.9.9
 expect_live v1.0.0
-cp "$WORK/img/rel.tar.gz" "$WORK/img/bad.tar.gz"; cp "$WORK/img/rel.tar.gz.sha256" "$WORK/img/bad.tar.gz.sha256"
-sed -i.bak 's/^./0/' "$WORK/img/bad.tar.gz.sha256"
+# A checksum that cannot match (all zeros), whatever the real one is.
+cp "$WORK/img/rel.tar.gz" "$WORK/img/bad.tar.gz"
+printf '%064d  bad.tar.gz\n' 0 > "$WORK/img/bad.tar.gz.sha256"
 must_fail env IMAGES_FILE="$WORK/img/bad.tar.gz" scripts/deploy.sh v1.1.0
 expect_live v1.0.0
 IMAGES_FILE="$WORK/img/rel.tar.gz" scripts/deploy.sh v1.1.0
