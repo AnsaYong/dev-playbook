@@ -1,0 +1,35 @@
+# `scripts/`
+
+Everything the project runs on a server or in CI, in plain shell. Run them through `make` where a
+target exists (`make help` lists them); each script's first lines say how to call it directly.
+`lib.sh` is sourced by the others: it loads `.env`, sets the deployed release tag, defines `dc`
+(Docker Compose) and `log`, and holds the `redact` filter.
+
+## Run on the server
+
+| Script | Make target | What it does |
+|---|---|---|
+| `deploy.sh` | `make deploy TAG=…`, `make rollback` | Backup, pull (or load from a file), migrate, start, health check, `verify.sh`; rolls back by itself when the new release is unhealthy. |
+| `verify.sh` | `make verify` | Read-only checks that the deployment works: services, readiness, public address, errors, last deploy, disk, backup age. Exit 1 on a failure. |
+| `diagnose.sh` | `make diagnose` | Read-only report of the host and the deployment for troubleshooting, with secrets hidden, written with mode 600. |
+| `backup.sh` | `make backup` | Dump the database(s) to `BACKUP_DIR`, prune old dumps, write the metric the `BackupStale` alert reads. Run nightly from cron. |
+| `restore.sh` | none (destructive) | Replace the live database with a dump. Use it for a recovery, never to test. |
+| `restore-test.sh` | `make restore-test` | Restore the latest dump into a throwaway container and check it. Run weekly from cron. |
+| `privacy.sh` | none | Export, erase or purge a person's audit rows ([`docs/PRIVACY.md`](../docs/PRIVACY.md)). |
+{%- if use_tls %}
+| `tls-init.sh` | `make tls-init` | First certificate: a dummy one so Nginx starts, then the real one from Let's Encrypt. |
+{%- endif %}
+| `export-images.sh` | none | On a build machine: package a release's images into one file for `IMAGES_FILE=… make deploy` on a server without registry access ([`runbook/08-variations.md`](../runbook/08-variations.md)). |
+
+## Run in development and CI
+
+| Script | Make target | What it does |
+|---|---|---|
+| `api-diff.sh` | `make api-diff` | Fail on a breaking change to the public API compared with another git ref. |
+| `api-types.sh` | `make api-types` | Generate the frontend's API types from the backend's schema; `--check` fails when the committed file is stale. |
+| `openapi.sh` | none | Write a backend's OpenAPI schema to a file; used by the two scripts above. |
+| `supply-chain.sh` | `make sbom` | Software bill of materials and licence check for the built images. |
+| `check-claude-md.sh` | `make check-agent` | Check that the agent's instructions still name files and `make` targets that exist. |
+
+Host setup and the firewall are not here: they run once, before the project exists on the
+server, and live in [`runbook/`](../runbook/README.md).

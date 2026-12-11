@@ -1,0 +1,21 @@
+# `monitoring/`
+
+Configuration for the monitoring stack that `make monitoring` starts (Prometheus, Alertmanager,
+Grafana and the exporters; the `monitoring` profile in `compose.yml`). Ports are bound to
+`127.0.0.1`: reach them through an SSH tunnel ([`runbook/06-monitoring-and-verification.md`](../runbook/06-monitoring-and-verification.md)).
+
+| File | Role |
+|---|---|
+| `prometheus.yml` | What is scraped (jobs `backend`, `node`, `postgres`, `cadvisor` and Prometheus itself) and where the rules are. |
+| `alerts.yml` | The alert rules: backend down, error rate and error-budget burn, database down, disk, memory, stale backup and restore test, and (with TLS) certificate expiry. Each alert is explained in the runbook's symptoms table. |
+| `alertmanager.yml` | Where alerts are sent. Fill in your receiver; an alert that goes nowhere is not an alert. |
+| `blackbox.yml` | The probe module of the blackbox exporter: a TLS check, used for the certificate-expiry alert. |
+{%- if use_tls %}
+| `extra/tls.yml` | Extra scrape job for certificate expiry; Prometheus reads every file in `extra/`. |
+{%- endif %}
+| `grafana/dashboards/app.json` | The starter dashboard. |
+| `grafana/provisioning/` | Tells Grafana to load that dashboard and use Prometheus as its data source, so nothing is clicked together by hand. |
+
+A new failure mode needs an alert here, or a line in the "Symptoms" table of `docs/RUNBOOK.md`.
+An external uptime check, outside the server, is still needed: this stack cannot tell you that the
+server itself is down.

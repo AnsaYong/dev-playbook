@@ -46,6 +46,38 @@ docker compose -f compose.yml -f compose.dev.yml run --rm backend python manage.
 {%- endif %}
 ```
 
+## What is where
+
+| Path | What it is |
+|---|---|
+| `backend/`, `frontend/` | The application. Each has its own README with the commands to build and test it. |
+| `compose.yml`, `compose.dev.yml` | The production-like stack, and the overrides for development (hot reload, test and tool containers). |
+| `.env.example` | Every setting the stack reads, with safe local values. Copy it to `.env`; `.env` is never committed. |
+| `Makefile` | The one entry point for routine tasks: `make help` lists every target. |
+| `scripts/` | Deploy, verify, backup, restore and the other shell tools: [scripts/README.md](scripts/README.md). |
+| `runbook/` | How the server is set up, deployed to, monitored and troubleshot, with the host scripts: [runbook/README.md](runbook/README.md). |
+| `docs/` | The project's documents (see below), and `docs/adr/` for decisions. |
+| `nginx/` | The web server's configuration: [nginx/README.md](nginx/README.md). |
+| `monitoring/` | Prometheus, Alertmanager and Grafana configuration: [monitoring/README.md](monitoring/README.md). |
+| `db/roles.sh` | Creates the restricted database roles on first start (the app cannot be a superuser; migrations run as a separate role). |
+| `loadtest/smoke.js` | The k6 load test behind `make loadtest`, with its latency and error budget. |
+{%- if use_keycloak %}
+| `keycloak/` | The login server's realm export, imported on first start: [keycloak/realm-export/README.md](keycloak/realm-export/README.md). |
+{%- endif %}
+| `.github/` | CI, release and dependency workflows, issue and pull request templates: [.github/README.md](.github/README.md). |
+| `.claude/`, `CLAUDE.md` | Rules and tools for an AI agent: [.claude/README.md](.claude/README.md). |
+| `CHANGELOG.md`, `cliff.toml` | The changelog, written from commit messages by `make changelog`. |
+| `.pre-commit-config.yaml`, `.editorconfig`, `.gitignore` | Checks that run before each commit, editor settings shared by the team, and files git must not track. |
+| `.copier-answers.yml` | The answers this project was generated with; `copier update` reads it. Do not edit it by hand. |
+
+## Where "playbook stage 07" is
+
+Comments and documents here cite the playbook that generated this project, for example "playbook
+stage 07", "(04)" or "ADR-0002 there". Those are files in the **dev-playbook repository**, not in
+this project: `stages/NN-*.md`, `adr/` and `registers/`. Its location is `_src_path` in
+`.copier-answers.yml`. This project does not need them to run, and every rule in `CLAUDE.md`,
+`docs/` and `runbook/` stands on its own; the stage gives the reasons, and the checklist behind it.
+
 ## Docs
 
 - [Brief](docs/BRIEF.md): problem, users, success metric, scope
