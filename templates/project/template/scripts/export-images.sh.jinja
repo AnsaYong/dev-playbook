@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Package a release's images into one file, for a server that cannot reach a registry.
+# Run it on a machine that has built the release.   Usage: scripts/export-images.sh v1.4.0 [file]
+# Then: scp the file and its .sha256 to the server and run
+#   IMAGES_FILE=/path/to/file make deploy TAG=v1.4.0
+# Third-party images (database, monitoring) are not included: see runbook/08-variations.md.
+source "$(dirname "$0")/lib.sh"
+
+TAG="${1:?usage: scripts/export-images.sh <tag> [file]}"
+OUT="${2:-$PWD/images-{{ project_slug }}-$TAG.tar.gz}"
+{% raw %}
+
+IMAGES=()   # a loop, not mapfile: this runs on a laptop too, where bash is old
+while read -r img; do IMAGES+=("$img"); done < <(APP_TAG="$TAG" dc config --images | grep -E ":${TAG}$" | sort -u)
+((${#IMAGES[@]} > 0)) || { log "no image is tagged $TAG in compose.yml"; exit 1; }
+for img in "${IMAGES[@]}"; do
+  docker image inspect "$img" >/dev/null 2>&1 \
+    || { log "$img is not built here; build it first: APP_TAG=$TAG docker compose build backend nginx"; exit 1; }
+done
+
+log "saving ${#IMAGES[@]} image(s): ${IMAGES[*]}"
+docker save "${IMAGES[@]}" | gzip > "$OUT.partial"
+mv "$OUT.partial" "$OUT"
+(cd "$(dirname "$OUT")" && { sha256sum "$(basename "$OUT")" 2>/dev/null || shasum -a 256 "$(basename "$OUT")"; } > "$(basename "$OUT").sha256")
+log "wrote $OUT and $OUT.sha256"
+{% endraw %}

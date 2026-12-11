@@ -55,7 +55,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/verify.sh scripts/diagnose.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh; do
+  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
@@ -551,5 +551,28 @@ done
 redacted="$(printf 'password=hunter2 {"api_key": "abc123"} postgres://app:s3cret@db/app\n' | (source scripts/lib.sh; redact))"
 must_fail grep -E "hunter2|abc123|s3cret" <<<"$redacted"
 grep -q "REDACTED" <<<"$redacted"
+
+step "deploy without a registry: images come from a file, a bad file is refused, rollback works offline"
+mkdir -p "$WORK/img"
+scripts/export-images.sh v1.1.0 "$WORK/img/rel.tar.gz" >/dev/null
+[[ -s "$WORK/img/rel.tar.gz" && -s "$WORK/img/rel.tar.gz.sha256" ]]
+# From here the registry is gone and the release's images are not on the host.
+docker stop "$NAME-registry" >/dev/null
+APP_TAG=v1.1.0 dc config --images | grep -E ":v1\.1\.0$" | xargs docker rmi -f >/dev/null
+# A file that lacks the tag, and a file that was changed, are refused before anything is touched.
+must_fail env IMAGES_FILE="$WORK/img/rel.tar.gz" scripts/deploy.sh v9.9.9
+expect_live v1.0.0
+# A checksum that cannot match (all zeros), whatever the real one is.
+cp "$WORK/img/rel.tar.gz" "$WORK/img/bad.tar.gz"
+printf '%064d  bad.tar.gz\n' 0 > "$WORK/img/bad.tar.gz.sha256"
+must_fail env IMAGES_FILE="$WORK/img/bad.tar.gz" scripts/deploy.sh v1.1.0
+expect_live v1.0.0
+IMAGES_FILE="$WORK/img/rel.tar.gz" scripts/deploy.sh v1.1.0
+expect_live v1.1.0
+# The previous release's images are still on the host, so a rollback needs no registry either.
+NO_PULL=1 scripts/deploy.sh --rollback
+expect_live v1.0.0
+# Without either variable the deploy still pulls, so it fails while the registry is stopped: the default is unchanged.
+must_fail env HEALTH_TIMEOUT=10 scripts/deploy.sh v1.1.0
 
 step "PASSED"

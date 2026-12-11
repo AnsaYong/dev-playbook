@@ -31,6 +31,9 @@ Client/employer VMs are usually not reachable from GitHub, so the default is
 3. Previous tag recorded in `.deploy/previous_tag`; `make rollback` restores it. A rollback
    does not run or reverse migrations.
 
+A server that may not reach the registry deploys the same way from a file:
+`IMAGES_FILE=… make deploy TAG=…`, with the file made by `scripts/export-images.sh` (tested).
+
 If the server *is* reachable, a manual-approval GitHub Actions job can SSH in and run the
 same script. Same script either way — never two deploy paths.
 
