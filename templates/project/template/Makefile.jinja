@@ -13,7 +13,7 @@ ifneq (,$(wildcard .deploy/current_tag))
 export APP_TAG := $(shell cat .deploy/current_tag)
 endif
 
-.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff api-types sbom check-agent changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback audit
+.PHONY: help dev up down logs monitoring test lint e2e loadtest api-diff api-types sbom check-agent changelog tls-init seed migrate shell db-roles backup restore-test deploy rollback verify diagnose audit
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -114,6 +114,12 @@ restore-test: ## Restore latest dump into a throwaway container and verify
 deploy: ## Deploy a tag: make deploy TAG=v1.2.3
 	@test -n "$(TAG)" || (echo "TAG is required, e.g. make deploy TAG=v1.2.3" && exit 1)
 	scripts/deploy.sh $(TAG)
+
+verify: ## Check the deployment works (services, readiness, disk, backup); deploy runs it too
+	scripts/verify.sh
+
+diagnose: ## Write a report of the server and deployment state, for troubleshooting (read-only)
+	scripts/diagnose.sh
 
 rollback: ## Redeploy the previous tag
 	scripts/deploy.sh --rollback

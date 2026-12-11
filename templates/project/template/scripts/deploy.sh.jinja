@@ -55,7 +55,8 @@ if [[ -z "${ROLLBACK:-}" ]]; then
   dc run --rm migrate
 fi
 
-if start_tag "$TARGET" && wait_healthy; then
+# verify.sh is the definition of "working" (services healthy, ready, disk): a FAIL rolls back too.
+if start_tag "$TARGET" && wait_healthy && "$(dirname "$0")/verify.sh"; then
   [[ "$CURRENT" != "none" && "$CURRENT" != "$TARGET" ]] && echo "$CURRENT" > "$DEPLOY_DIR/previous_tag"
   echo "$TARGET" > "$DEPLOY_DIR/current_tag"
   echo "$(date -Iseconds) deployed $TARGET (from $CURRENT)" >> "$DEPLOY_DIR/history.log"

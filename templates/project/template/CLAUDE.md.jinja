@@ -116,6 +116,7 @@ writing new code: standard library, then the framework, then a well-used package
 | Breaking API change check | `make api-diff BASE=origin/main` |
 | Licences and bill of materials | `make sbom` |
 | This file and its commands still true | `make check-agent` |
+| Is a deployment working; evidence when it is not | `make verify`, `make diagnose` |
 | Apply migrations | `make migrate` |
 | Production config check | {% if use_fastapi %}`python -m app.checks`{% else %}`python manage.py check --deploy`{% endif %} |
 

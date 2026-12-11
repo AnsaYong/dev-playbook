@@ -26,6 +26,8 @@ setup, folders and logs, certificates, deploying, troubleshooting) is in [`runbo
 | Restart one service | `docker compose restart backend` |
 | Deploy | `make deploy TAG=vX.Y.Z` |
 | Roll back | `make rollback` |
+| Is it working? | `make verify` |
+| Collect evidence before changing anything | `make diagnose` |
 | Manual backup | `make backup` |
 | Repair database roles and grants | `make db-roles` |
 | Test restore | `make restore-test` |
@@ -46,7 +48,7 @@ The log folder must exist and belong to that user (`runbook/01-host-baseline.md`
 
 | Symptom | First checks | Likely fix |
 |---|---|---|
-| Site down (uptime alert) | `docker compose ps`; `curl -i localhost:${HTTP_PORT}/health/ready` | restart failed service; check disk `df -h` |
+| Site down (uptime alert) | `make verify` (says which check fails), then `docker compose ps`; `curl -i localhost:${HTTP_PORT}/health/ready` | restart failed service; check disk `df -h` |
 | 503 from /health/ready | `checks` field in response | DB down → `docker compose logs db`; pending migrations → `make migrate`; `rls: unsafe database role` → `POSTGRES_USER` in `.env` is a superuser, see `make db-roles` |
 | Disk full | `docker system df`; `du -sh backups` | prune old images `docker image prune -a --filter until=720h`; move backups |
 | Bad deploy | Grafana error rate; `.deploy/history.log` | `make rollback` |
@@ -67,7 +69,7 @@ each step.
 
 1. **Contain, keep evidence.** Rotate the suspect secrets (`.env`, Keycloak admin, GitHub and
    registry tokens, SSH keys); revoke sessions. If the host is compromised, block it at the
-   firewall instead of deleting it. Copy logs off first: `docker compose logs --no-color >
+   firewall instead of deleting it. Copy logs off first: `make diagnose`, `docker compose logs --no-color >
    incident-logs.txt`, the Nginx logs, `/var/log/auth.log`, and the audit table.
 2. **Find out what was exposed:** which personal data, whose, which period. If unsure, assume it was.
 3. **Tell the client the same day.** They are the responsible party under POPIA; section 22

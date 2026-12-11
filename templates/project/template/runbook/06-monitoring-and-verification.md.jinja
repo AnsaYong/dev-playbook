@@ -3,19 +3,27 @@
 Two questions, asked at different times: *did this deploy work?* (right after a change) and *is
 it still healthy?* (all the time). Playbook stage 09 has the reasoning and the alert list.
 
-## After every deploy: five checks, in this order
+## After every deploy: `make verify`
 
 ```bash
 cd /opt/{{ project_slug }}
-docker compose ps                                              # 1. every service "running" or "healthy"
-curl -fsS http://127.0.0.1:${HTTP_PORT:-8080}/health/ready      # 2. {"status":"ok", ...} and HTTP 200
-curl -fsSI https://{{ domain }}/ | head -1                      # 3. HTTP 200 through the real name and certificate
-docker compose logs backend --since 10m | grep -ci error        # 4. no new errors (a number near 0)
-tail -3 .deploy/history.log                                     # 5. the line says "deployed vX.Y.Z", not "FAILED"
+make verify                   # or: VERIFY_URL=https://{{ domain }}/ make verify
 ```
 
-Then do one real action in the application (log in, open a record). A passing health check proves
-the process and its database; it does not prove your change.
+`scripts/deploy.sh` runs it for you and rolls back if it fails; run it by hand any time you want to
+know. It is read-only, prints one line per check (`ok`, `warn`, or a failure line), and exits 1 if
+any check fails. A `warn` is something to look at, never a failure:
+
+1. **services**: every service is running, and healthy where it has a healthcheck;
+2. **ready**: `/health/ready` answers `ok` (HTTP 200);
+3. **public address** (when `VERIFY_URL` is set): the real name and certificate answer;
+4. **errors**: no `ERROR` lines in the backend log since the deploy (`--since 10m` by default);
+5. **deploys**: what `.deploy/history.log` says last. A rollback leaves the old version running;
+6. **disk**: at least 15 % free (a warning), 5 % (a failure);
+7. **backup**: the last success is under 26 hours old.
+
+Then do one real action in the application (log in, open a record). A passing check proves the
+process and its database; it does not prove your change.
 
 What `/health/ready` checks: the database answers, the migrations are applied{% if multi_tenant %}, and row-level
 security is in force for the database role the application uses{% endif %}. A 503 names the failing check in
