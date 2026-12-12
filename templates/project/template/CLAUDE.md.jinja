@@ -72,7 +72,7 @@ A change is not complete until its row is cleared. Run `/propagate` to check the
 | An API endpoint or serializer | typed response (so `make api-diff` can see it); `make api-types`, and commit `frontend/src/api/schema.d.ts`; every type error `tsc` then reports in `frontend/src/` (that is the list of callers to fix); `frontend/e2e/`; a deprecation note if a field goes |
 | An environment variable or setting | `.env.example`; `compose.yml`; `docs/RUNBOOK.md` if operators must set it; the production config check |
 | A dependency | the lockfile; `docs/DEPENDENCIES.md` (licence and cost); `make sbom` and `make audit` pass |
-| `compose.yml`, a Dockerfile or `nginx/` | `docs/ARCHITECTURE.md`; `docs/RUNBOOK.md` and `runbook/`; `make e2e` and `make loadtest` still pass |
+| `compose.yml`, a Dockerfile or `nginx/` | `docs/ARCHITECTURE.md` and its diagrams (`docs/DIAGRAMS.md` says how); `docs/RUNBOOK.md` and `runbook/`; `make e2e` and `make loadtest` still pass |
 | Monitoring rules (`monitoring/`) | the Grafana dashboard; the "Symptoms" table in `docs/RUNBOOK.md` |
 | Authentication or permissions | `docs/THREAT_MODEL.md`; a test that fails without the check; the audit events recorded |
 | A deploy, backup or restore script, or a path or log location | `docs/RUNBOOK.md`; `runbook/02-filesystem-layout.md` and the cron lines; `docs/RELEASING.md`; `make restore-test` |

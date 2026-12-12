@@ -62,6 +62,7 @@ is needed, because ADR-0006 already covers the choice.
 ## Design artefacts (in each project's `docs/`)
 
 - `ARCHITECTURE.md`: context diagram, container diagram (Mermaid), data flow, trust boundaries
+- `DIAGRAMS.md`: how every diagram is drawn: Mermaid in Markdown, starters for each type, and the rules (one sentence above each, about 15 nodes, no colour alone, nothing secret). The template tests that its diagrams parse. Limit: Pandoc, which builds this playbook's Word and PDF editions, does not draw Mermaid, so a block comes out as code; this playbook's own stage files therefore contain no Mermaid.
 - `docs/adr/`: project-specific decisions
 - Data model: ERD generated from the schema (Django: `django-extensions graph_models`; FastAPI: from the database), not hand-drawn
 
@@ -82,6 +83,7 @@ inside the issue tracker suit a very small system.
 ## Checklist
 
 - [ ] Context + container diagrams drawn
+- [ ] Each diagram has its one-sentence description and follows `docs/DIAGRAMS.md`
 - [ ] Trust boundaries marked (internet ↔ Nginx ↔ app ↔ DB)
 - [ ] Tenancy enforcement point decided and documented (RLS policy per table)
 - [ ] State inventory: every place data is stored (DB, media volume, Keycloak DB) — all must be backed up
