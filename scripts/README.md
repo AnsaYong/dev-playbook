@@ -8,7 +8,8 @@ Tools that act on the playbook itself. None of them are copied into generated pr
 | `drill-incident.sh` | Practice incident: stops the backend of a generated project and times the failure, alert and recovery. Run yearly; see stage 11 | Docker (running) with Compose, Copier, `curl`, Python 3 |
 | `check-links.py` | Documentation checks: fails on a broken relative link, then runs `check-glossary.py` | Python 3, Git |
 | `check-glossary.py` | Fails if a Markdown file uses an abbreviation that `GLOSSARY.md` does not define | Python 3, Git |
-| `build-docs.sh` | Builds the Word and PDF editions | `pandoc` (PDF also needs LibreOffice or XeLaTeX) |
+| `check-mermaid.mjs` | Parses every Mermaid block in the given Markdown files; run by `test-template.sh` inside a Node container | Docker (it runs under `test-template.sh`, not by hand) |
+| `build-docs.sh` | Builds the Word and PDF editions. Pandoc does not draw Mermaid, so a diagram would come out as code: the playbook's own files avoid Mermaid | `pandoc` (PDF also needs LibreOffice or XeLaTeX) |
 
 ## Where the tests live
 
@@ -73,7 +74,7 @@ Each step prints a `===` line with its name. In order:
 
 1. **Render:** fails if Git ignores a template file, then generates the project into a temporary
    folder and creates a throwaway `.env`.
-2. **Documents and agent files:** `make check-agent` passes, and a stale reference is caught; every
+2. **Documents and agent files:** every Mermaid diagram in the generated docs parses, and a broken one is caught; `make check-agent` passes, and a stale reference is caught; every
    file in the operational folders (`scripts/`, `monitoring/`, `nginx/`, `.github/`, `.claude/`,
    `runbook/`) is named in the README that covers it.
 3. **Server runbook and host scripts:** the paths the runbook documents agree with the scripts; the

@@ -55,7 +55,7 @@ copier copy --trust --defaults --quiet --vcs-ref=HEAD \
   "$ROOT/templates/project" "$APP"
 cd "$APP"
 for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_request_template.md .github/ISSUE_TEMPLATE/story.yml loadtest/smoke.js scripts/api-diff.sh scripts/verify.sh scripts/diagnose.sh scripts/supply-chain.sh scripts/privacy.sh CLAUDE.md .claude/settings.json .claude/commands/propagate.md .claude/commands/self-review.md .claude/commands/retire.md .claude/commands/audit-readiness.md .claude/context/REVIEW_STANDARDS.md scripts/check-claude-md.sh docs/PRIVACY.md docs/SUPPORT.md .github/ISSUE_TEMPLATE/support.yml docs/ACCESS.md docs/RISKS.md docs/DEPENDENCIES.md docs/READINESS.md cliff.toml \
-  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh .claude/README.md scripts/README.md monitoring/README.md nginx/README.md .github/README.md; do
+  frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh .claude/README.md docs/DIAGRAMS.md scripts/README.md monitoring/README.md nginx/README.md .github/README.md; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
 [[ -e .claude/skills/.gitkeep && -e .claude/agents/.gitkeep ]] || { echo "missing: .claude/skills or .claude/agents" >&2; exit 1; }   # empty on purpose, so -e not -s
@@ -120,6 +120,17 @@ if missing:
     print("files not named in any README:\n  " + "\n  ".join(missing), file=sys.stderr)
     sys.exit(1)
 PY
+
+step "diagrams: every Mermaid block in the generated docs parses, and a broken one is caught"
+docs_md=(); for f in docs/*.md README.md; do docs_md+=("/p/$f"); done
+mm_run() { # mm_run <markdown files...>: run Mermaid's parser over them in a Node container
+  docker run --rm -v "$ROOT/scripts/check-mermaid.mjs:/w/check-mermaid.mjs:ro" -v "$PWD:/p:ro" -v "$WORK:/work:ro" -w /w node:20-slim sh -c \
+    'cp check-mermaid.mjs /tmp/ && cd /tmp && npm init -y >/dev/null && npm i --silent --no-audit --no-fund mermaid@11.4.1 jsdom@25 >/dev/null 2>&1 && node check-mermaid.mjs "$@"' sh "$@"
+}
+out="$(mm_run "${docs_md[@]}" 2>&1)" || { echo "$out"; exit 1; }
+tail -1 <<<"$out"
+printf '# x\n\n```mermaid\nflowchart LR\n  A -->\n```\n' > "$WORK/broken.md"
+if mm_run /work/broken.md >/dev/null 2>&1; then echo "a broken diagram was accepted" >&2; exit 1; fi
 
 step "server runbook: documented paths agree with the scripts, the logrotate rule is valid, and a stale reference is caught"
 # Cron output goes to a folder the deploy user owns, never straight into /var/log (a job running as

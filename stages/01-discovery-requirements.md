@@ -97,4 +97,4 @@ that is a legal judgement.
 |---|---|
 | Brief, requirements | Markdown in repo |
 | Backlog | GitHub Issues + Projects board |
-| Diagrams | Mermaid in Markdown; Excalidraw for whiteboarding |
+| Diagrams | Mermaid in Markdown (how, and starters: the project's `docs/DIAGRAMS.md`); Excalidraw for whiteboarding |
