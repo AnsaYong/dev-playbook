@@ -5,6 +5,12 @@ the rules change in pull requests like any other file. The rules themselves are 
 the repository root; this folder holds what does not belong in that file. `make check-agent`
 fails when a file or `make` target named here no longer exists.
 
+Note that `.claude/context/` isn't loaded automatically. Only `CLAUDE.md` and `.claude/rules/` are. In order to load tthe context files automatically, use `@` imports from `CLAUDE.md`. For example:
+```
+## Always-on context
+@.claude/context/founder-profile.md
+```
+
 | Path | Role | When to add to it |
 |---|---|---|
 | `settings.json` | Permissions for the agent in this repository: what it may never do (read `.env` or backups, force-push, `rm -rf`, `docker compose down -v`) and what it must ask before (push, tag, deploy, rollback, privacy purge). Shared with everyone who clones the repo. | A new command is dangerous or irreversible. Personal preferences go in `.claude/settings.local.json`, which is not committed. |
