@@ -11,6 +11,12 @@ Actions from incidents are GitHub Issues, not rows here.
 | Real-project trial | Pick one real project and take it through the playbook, from stage 01. Keep a list of every step that did not work as written, and turn each into a commit to a stage, the template or an ADR. | The project is live, its readiness list is ticked or has dated exceptions, and the list of problems is fixed in the playbook |
 | Managed stack ([ADR-0007](../adr/0007-managed-saas-stack-for-own-products.md)) | Pick one product of mine that meets the ADR's four gate conditions and run it on the managed stack for about three months. | The ADR's "How the trial decides it" is answered with evidence, and its Status is changed to Accepted or Rejected |
 
+## Decisions waiting for a trigger
+
+| Item | Reconsider when | What it would take |
+|---|---|---|
+| Dev container option in the template | A second developer joins, a client handover needs one, or an agent incident shows the permission rules in `.claude/settings.json` are not enough ([stage 13](../stages/13-ai-assisted-engineering.md)) | A `use_devcontainer` Copier question (off by default), a test step that parses the file and builds the image, a stage 03 section, a tool-inventory row and an ADR |
+
 ## Server runbook: what is still to build
 
 [ADR-0010](../adr/0010-server-runbook-in-the-project.md) put the guide in the template. The scripts

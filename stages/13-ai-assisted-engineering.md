@@ -99,6 +99,26 @@ Instructions rot like documentation, and a stale rule is worse than none because
 - Employer or client files do not become template content (stage 12). Copy the *pattern* from a
   project's `CLAUDE.md`, never its domain.
 
+## Running the agent in a container (guidance, not tested)
+
+The permission rules in `.claude/settings.json` stop the actions they name; they do not stop the
+agent reaching anything else on your machine. A dev container (a development environment defined
+in `.devcontainer/` and opened by the editor) is a stronger boundary, because the agent can only
+touch what is mounted into it.
+
+The template does not ship one, and the playbook does not require one. The project already runs
+everything in Docker Compose (stage 03), so a dev container would add a second way to get a
+working environment, and it would be one more thing to test. If you use one for the agent:
+
+- Do not mount the host's Docker socket. With it, the agent can start any container as root on the
+  host, which removes the boundary you wanted.
+- Mount only the repository. Keep `.env`, `backups/`, your home folder and your credentials out.
+- Treat it as an addition to `settings.json`, not a replacement for it.
+
+Reconsider adding a template option (`use_devcontainer`, off by default, with a test and an
+ADR) when a second developer joins, a client handover needs one, or an agent incident shows the
+permission rules are not enough. The open-items register holds that trigger.
+
 ## What to show someone
 
 The practice is verifiable from the repo, which is the point of keeping it there: the git history of
