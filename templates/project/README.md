@@ -78,7 +78,7 @@ Each item implements a stage, so changing a stage default usually means changing
 | Monitoring | Prometheus, Alertmanager, Grafana, alert rules (opt-in `monitoring` profile) | 09 |
 | Backups | Backup, restore and automated restore-test scripts, optional restic off-site copy | 10 |
 | Server | `runbook/`: host baseline, folder and log layout, certificates, deploy, troubleshooting; `host-setup.sh` and `firewall.sh`; `make verify` and `make diagnose`; deploy from an image file when there is no registry | 06, 07, 09 |
-| Agent | `CLAUDE.md` and `.claude/` (settings, context, commands, and empty `skills/` and `agents/` for later) | 13 |
+| Agent | `CLAUDE.md` and `.claude/` (settings, context, commands, and empty `rules/`, `skills/` and `agents/` for later) | 13 |
 | Docs | Architecture, `DIAGRAMS.md` (how to draw them, tested starters), runbook, readiness checklist, ADR folder, changelog | 01, 02, 11, 12 |
 
 ## Changing the template
