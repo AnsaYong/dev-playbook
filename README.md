@@ -24,6 +24,7 @@ The repo has two halves: **guidance** you read, and a **template** you generate 
 | [`templates/project/`](templates/project/) | A [Copier](https://copier.readthedocs.io) template that generates a ready-to-run project | Once, at project start |
 | [`adr/`](adr/) | Architecture Decision Records: why each default was chosen | You want the reasoning, or want to change a default |
 | [`registers/`](registers/) | Tool inventory, go-live checklist (project readiness), incident log, postmortems, retro template | Go-live, after incidents, at project end |
+| [`resources/`](resources/) | Outside links: GitHub repositories and documentation worth reading. Guidance only, not tested | You want a worked example or a primary source |
 | [`scripts/`](scripts/) | Template tests, link and glossary checks, and the Word/PDF build. [How and when to test](scripts/README.md) | You changed the playbook, or need an offline copy |
 
 Each folder has its own README with more detail. Unfamiliar abbreviation? See the [Glossary](GLOSSARY.md).

@@ -126,6 +126,10 @@ CI fails if a Markdown file uses a capitalised abbreviation that is missing here
 | URL | Uniform Resource Locator | A web address, e.g. `https://app.example.co.za/health/ready` | 07, runbook |
 | DNS | Domain Name System | Maps hostnames to IP addresses; updated after a DR move | 10 |
 | CDN | Content Delivery Network | Servers near users that cache and deliver content | ADR-0007, tool inventory |
+| AWS | Amazon Web Services | Cloud provider; only its public design articles are linked | resources |
+| CAP | Consistency, Availability, Partition tolerance | Theorem on what a distributed store can guarantee during a network split | resources |
+| IBM | International Business Machines | Publisher of some linked explainer articles | resources |
+| MDN | Mozilla Developer Network | Web platform documentation, linked from the reading list | resources |
 | TCP | Transmission Control Protocol | Network connection, as opposed to a local socket inside a container | `restore-test.sh` |
 | SMTP | Simple Mail Transfer Protocol | Standard protocol for sending email | ADR-0007, tool inventory |
 | NAS | Network-Attached Storage | File server on the client network; possible backup target | 10 |
