@@ -58,7 +58,7 @@ for f in docs/BRIEF.md docs/THREAT_MODEL.md docs/RELEASING.md .github/pull_reque
   frontend/package-lock.json frontend/eslint.config.js runbook/README.md runbook/01-host-baseline.md runbook/02-filesystem-layout.md runbook/03-first-deploy.md runbook/04-deploy-and-rollback.md runbook/05-certificates.md runbook/06-monitoring-and-verification.md runbook/07-troubleshooting.md runbook/08-variations.md runbook/09-existing-server.md runbook/host-setup.sh runbook/firewall.sh "runbook/logrotate/$SLUG" frontend/tsconfig.json frontend/tsconfig.app.json frontend/tsconfig.node.json frontend/README.md backend/README.md frontend/src/App.tsx frontend/src/api/schema.d.ts frontend/src/api/types.ts scripts/openapi.sh scripts/api-types.sh scripts/export-images.sh .claude/README.md docs/DIAGRAMS.md scripts/README.md monitoring/README.md nginx/README.md .github/README.md; do
   [[ -s "$f" ]] || { echo "missing from the generated project: $f" >&2; exit 1; }
 done
-[[ -e .claude/skills/.gitkeep && -e .claude/agents/.gitkeep ]] || { echo "missing: .claude/skills or .claude/agents" >&2; exit 1; }   # empty on purpose, so -e not -s
+[[ -e .claude/rules/.gitkeep && -e .claude/skills/.gitkeep && -e .claude/agents/.gitkeep ]] || { echo "missing: .claude/rules, skills or agents" >&2; exit 1; }   # empty on purpose, so -e not -s
 ! grep -n '{{\|{%' docs/*.md || { echo "unrendered template tags in docs" >&2; exit 1; }
 sed -e 's/CHANGE_ME[^ ]*/ci-only-not-a-secret-0123456789abcdefghij/' \
     -e "s/^HTTP_PORT=.*/HTTP_PORT=$HTTP_PORT/" -e "s/^HTTPS_PORT=.*/HTTPS_PORT=$HTTPS_PORT/" \
